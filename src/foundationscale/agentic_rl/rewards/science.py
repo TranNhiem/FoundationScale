@@ -2,8 +2,9 @@
 
 The task metadata selects one of the closed set of checkers in ``CHECKERS``.
 Every call returns a :class:`ScienceScore`: malformed tasks, missing answers,
-and invalid predictions receive zero rather than an exception or an abstention.
-Successful and partially successful scores are always finite floats in [0, 1].
+and invalid predictions receive zero rather than an exception. The one abstention is the
+``smiles`` checker on a host without RDKit (value None, ``unmeasured:rdkit_unavailable``):
+an unmeasurable molecule is not a wrong one. Every other score is a finite float in [0, 1].
 
 Task metadata values are strings (``EpisodeTask`` stores no other type), so list fields
 (``choices``, ``answers``) arrive JSON-encoded (``'["yes", "no", "maybe"]'``) and number fields
@@ -25,7 +26,7 @@ from typing import Any
 
 from foundationscale.agentic_rl.rewards.math import extract_final_answer
 
-CHECKERS: tuple[str, ...] = ("label", "numeric", "span_f1")
+CHECKERS: tuple[str, ...] = ("label", "numeric", "smiles", "span_f1")
 MAX_ANSWER_CHARS = 2000
 
 _OPTION_RE = re.compile(
@@ -48,7 +49,8 @@ _PUNCTUATION_TABLE = str.maketrans("", "", string.punctuation)
 
 @dataclass(frozen=True)
 class ScienceScore:
-    value: float
+    # None = UNMEASURED (abstained): only the ``smiles`` checker without RDKit installed.
+    value: float | None
     note: str
 
 
@@ -177,6 +179,39 @@ def _score_label(pred: str, metadata: Mapping[str, Any]) -> ScienceScore:
     return ScienceScore(float(correct), "correct" if correct else "wrong")
 
 
+def _canonical_fragments(smiles: str) -> tuple[str, ...] | None:
+    """Sorted canonical isomeric SMILES of every fragment (``.``-separated), or None when RDKit
+    cannot parse it. Raises ImportError when RDKit is not installed."""
+    from rdkit import Chem, RDLogger  # type: ignore[import-not-found,unused-ignore]
+
+    RDLogger.DisableLog("rdApp.*")
+    mol = Chem.MolFromSmiles(smiles.strip())
+    if mol is None or mol.GetNumAtoms() == 0:
+        return None
+    for atom in mol.GetAtoms():
+        atom.SetAtomMapNum(0)  # atom-mapped references compare like unmapped answers
+    canonical = Chem.MolToSmiles(mol, isomericSmiles=True)
+    return tuple(sorted(canonical.split(".")))
+
+
+def _score_smiles(pred: str, metadata: Mapping[str, Any]) -> ScienceScore:
+    """Exact molecule (or molecule SET) match after RDKit canonicalization, stereo-aware."""
+    answer = metadata.get("answer")
+    if not isinstance(answer, str) or not answer.strip():
+        return _bad_task("answer", "expected a non-empty SMILES string")
+    try:
+        reference = _canonical_fragments(answer)
+        if reference is None:
+            return _bad_task("answer", "RDKit cannot parse the reference SMILES")
+        predicted = _canonical_fragments(pred)
+    except ImportError:
+        return ScienceScore(None, "unmeasured:rdkit_unavailable")
+    if predicted is None:
+        return ScienceScore(0.0, "invalid_smiles")
+    correct = predicted == reference
+    return ScienceScore(float(correct), "correct" if correct else "wrong")
+
+
 def _score_span_f1(pred: str, metadata: Mapping[str, Any]) -> ScienceScore:
     raw_answers = metadata.get("answers")
     if (
@@ -281,6 +316,8 @@ class ScienceAnswerReward:
 
         if checker == "label":
             return _score_label(answer, metadata)
+        if checker == "smiles":
+            return _score_smiles(answer, metadata)
         if checker == "numeric":
             return _score_numeric(answer, metadata)
         return _score_span_f1(answer, metadata)

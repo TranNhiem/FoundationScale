@@ -1,4 +1,5 @@
 import math
+from typing import Any
 
 import pytest
 
@@ -135,3 +136,34 @@ def test_string_encoded_metadata_as_stored_by_episode_tasks() -> None:
     broken = {"checker": "label", "answer": "no", "choices": "[not json"}
     assert reward.score("Answer: B", broken).note.startswith("bad_task:choices")
     assert reward.score("Answer: 1", {**num, "rel_tol": "x"}).note.startswith("bad_task:rel_tol")
+
+
+def test_smiles_checker_canonical_set_and_stereo() -> None:
+    pytest.importorskip("rdkit")
+    reward = ScienceAnswerReward()
+    meta = {"checker": "smiles", "answer": "OCC.CC(=O)O"}
+    assert reward.score("Answer: CC(O)=O.CCO", meta).value == 1.0  # reordered + rewritten
+    assert reward.score("Answer: CCO", meta).note == "wrong"  # one fragment missing
+    assert reward.score("Answer: C1CC", meta).note == "invalid_smiles"
+    stereo = {"checker": "smiles", "answer": "C[C@H](N)C(=O)O"}
+    assert reward.score("Answer: C[C@@H](N)C(=O)O", stereo).note == "wrong"
+    mapped = {"checker": "smiles", "answer": "[CH3:1][OH:2]"}
+    assert reward.score("Answer: CO", mapped).value == 1.0  # atom maps ignored
+    assert reward.score("Answer: CO", {"checker": "smiles", "answer": "C1C"}).note.startswith(
+        "bad_task:answer"
+    )
+
+
+def test_smiles_checker_abstains_without_rdkit(monkeypatch: pytest.MonkeyPatch) -> None:
+    import builtins
+
+    real_import = builtins.__import__
+
+    def no_rdkit(name: str, *args: Any, **kwargs: Any) -> Any:
+        if name.startswith("rdkit"):
+            raise ImportError("no rdkit")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", no_rdkit)
+    score = ScienceAnswerReward().score("Answer: CCO", {"checker": "smiles", "answer": "CCO"})
+    assert score.value is None and score.note == "unmeasured:rdkit_unavailable"
