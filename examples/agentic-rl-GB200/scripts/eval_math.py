@@ -55,7 +55,9 @@ async def evaluate(a: argparse.Namespace) -> dict:
         else MathRewardFn(scorer=MathAnswerReward(), decode=tok.decode)
     )
     backend = get_env_backend("local")
-    spec = EnvSpec(backend="local", env={}, allow_unsandboxed=True, episode_timeout_s=3600.0)
+    # Tools see only spec.env (envs.local allow-list): pass e.g. an RDKit dir explicitly.
+    tool_env = {"PYTHONPATH": a.tool_pythonpath} if a.tool_pythonpath else {}
+    spec = EnvSpec(backend="local", env=tool_env, allow_unsandboxed=True, episode_timeout_s=3600.0)
     budget = EpisodeBudget(
         step_limit=a.step_limit, max_response_tokens=a.max_tokens, max_observation_chars=2048
     )
@@ -112,6 +114,9 @@ def main() -> None:
     p.add_argument("--concurrency", type=int, default=64)
     p.add_argument("--parser", choices=["qwen_xml", "hermes_json", "gemma4"], default="qwen_xml")
     p.add_argument("--reward", choices=["math", "science"], default="math")
+    p.add_argument(
+        "--tool-pythonpath", default="", help="PYTHONPATH for tool commands (e.g. RDKit)"
+    )
     p.add_argument(
         "--per-task-out",
         default=None,
