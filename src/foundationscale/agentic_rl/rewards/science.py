@@ -3,8 +3,9 @@
 The task metadata selects one of the closed set of checkers in ``CHECKERS``.
 Every call returns a :class:`ScienceScore`: malformed tasks, missing answers,
 and invalid predictions receive zero rather than an exception. The one abstention is the
-``smiles`` checker on a host without RDKit (value None, ``unmeasured:rdkit_unavailable``):
-an unmeasurable molecule is not a wrong one. Every other score is a finite float in [0, 1].
+``smiles`` checker on a host without RDKit (value None, ``unmeasured:rdkit_unavailable``) and
+the ``engine`` checker when the AI-Native Data Engine cannot be imported or its verifier raises:
+an unmeasurable answer is not a wrong one. Every other score is a finite float in [0, 1].
 
 Task metadata values are strings (``EpisodeTask`` stores no other type), so list fields
 (``choices``, ``answers``) arrive JSON-encoded (``'["yes", "no", "maybe"]'``) and number fields
@@ -26,7 +27,7 @@ from typing import Any
 
 from foundationscale.agentic_rl.rewards.math import extract_final_answer
 
-CHECKERS: tuple[str, ...] = ("label", "numeric", "smiles", "span_f1")
+CHECKERS: tuple[str, ...] = ("engine", "label", "numeric", "smiles", "span_f1")
 MAX_ANSWER_CHARS = 2000
 
 _OPTION_RE = re.compile(
@@ -212,6 +213,57 @@ def _score_smiles(pred: str, metadata: Mapping[str, Any]) -> ScienceScore:
     return ScienceScore(float(correct), "correct" if correct else "wrong")
 
 
+_FINAL_ANSWER_PREFIX = re.compile(r"^\s*final answer\s*[:：]", re.IGNORECASE)
+
+
+def _score_engine(text: str, metadata: Mapping[str, Any], *, submitted: bool) -> ScienceScore:
+    """Delegate to the AI-Native Data Engine's own verifier ``metadata.verifier`` (``name@vN``).
+
+    The engine verifier parses the model's text itself (``Final answer: ...``), so it receives the
+    whole final text; a submit-tool argument gets the ``Final answer:`` prefix it expects. Engine
+    ``None`` (it found no answer to score) is the policy's failure here -> 0.0 ``engine_unscored``;
+    an engine that cannot be imported or a verifier that raises is UNMEASURED (value None).
+    """
+    name = metadata.get("verifier")
+    if not isinstance(name, str) or "@" not in name:
+        return _bad_task("verifier", "expected an engine verifier name like 'numeric_rel@v1'")
+    gold: Any = metadata.get("gold")
+    if not isinstance(gold, str):
+        return _bad_task("gold", "expected a string (JSON-encoded when structured)")
+    if metadata.get("gold_json") == "1":
+        try:
+            gold = json.loads(gold)
+        except ValueError:
+            return _bad_task("gold", "gold_json=1 but gold is not valid JSON")
+    cfg_raw = metadata.get("verifier_cfg", "{}")
+    try:
+        cfg = json.loads(cfg_raw) if isinstance(cfg_raw, str) else cfg_raw
+    except ValueError:
+        cfg = None
+    if not isinstance(cfg, dict):
+        return _bad_task("verifier_cfg", "expected a JSON object")
+    try:
+        from aidef import plugins  # type: ignore[import-not-found,unused-ignore]
+    except ImportError:
+        return ScienceScore(None, "unmeasured:engine_unavailable")
+    try:
+        verifier = plugins.get("verifier", name)
+    except Exception:  # noqa: BLE001 -- an unknown name is a task error, named below
+        return _bad_task("verifier", f"the engine has no verifier {name!r}")
+    output = text if not submitted or _FINAL_ANSWER_PREFIX.match(text) else f"Final answer: {text}"
+    try:
+        value = verifier.impl(output, gold, **cfg)
+    except Exception as exc:  # noqa: BLE001 -- engine/sandbox fault: unmeasured, never "wrong"
+        return ScienceScore(None, f"unmeasured:engine_error:{type(exc).__name__}")
+    if value is None:
+        return ScienceScore(0.0, "engine_unscored")
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0.0 <= value <= 1.0:
+        return ScienceScore(None, f"unmeasured:engine_bad_value:{value!r}"[:120])
+    value = float(value)
+    note = "correct" if value == 1.0 else ("wrong" if value == 0.0 else "partial")
+    return ScienceScore(value, note)
+
+
 def _score_span_f1(pred: str, metadata: Mapping[str, Any]) -> ScienceScore:
     raw_answers = metadata.get("answers")
     if (
@@ -304,6 +356,10 @@ class ScienceAnswerReward:
             legal = ", ".join(CHECKERS)
             return _bad_task("checker", f"expected one of: {legal}")
 
+        if checker == "engine":  # the engine verifier extracts its own answer from the text
+            if len(text) > 4 * MAX_ANSWER_CHARS:
+                return ScienceScore(0.0, "too_long")
+            return _score_engine(text, metadata, submitted=submitted)
         answer = extract_final_answer(text)
         if answer is None and submitted:
             bare = text.strip()

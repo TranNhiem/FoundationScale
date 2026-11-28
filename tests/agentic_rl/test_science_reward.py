@@ -167,3 +167,80 @@ def test_smiles_checker_abstains_without_rdkit(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(builtins, "__import__", no_rdkit)
     score = ScienceAnswerReward().score("Answer: CCO", {"checker": "smiles", "answer": "CCO"})
     assert score.value is None and score.note == "unmeasured:rdkit_unavailable"
+
+
+class _FakeVerifier:
+    def __init__(self, fn: Any) -> None:
+        self.impl = fn
+
+
+def _fake_engine(monkeypatch: pytest.MonkeyPatch, verifiers: dict[str, Any]) -> list[tuple]:
+    """Install a stand-in ``aidef.plugins`` whose get() serves ``verifiers``; returns the calls."""
+    import sys
+    import types
+
+    calls: list[tuple] = []
+
+    def get(kind: str, name: str) -> _FakeVerifier:
+        if name not in verifiers:
+            raise KeyError(name)
+        fn = verifiers[name]
+
+        def impl(output: str, gold: Any, **cfg: Any) -> Any:
+            calls.append((output, gold, cfg))
+            return fn(output, gold, **cfg)
+
+        return _FakeVerifier(impl)
+
+    plugins = types.ModuleType("aidef.plugins")
+    plugins.get = get  # type: ignore[attr-defined]
+    aidef = types.ModuleType("aidef")
+    aidef.plugins = plugins  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "aidef", aidef)
+    monkeypatch.setitem(sys.modules, "aidef.plugins", plugins)
+    return calls
+
+
+def test_engine_checker_delegates_to_the_data_engine_verifier(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def exact(output: str, gold: Any, **cfg: Any) -> float | None:
+        if "Final answer:" not in output:
+            return None
+        return float(output.split("Final answer:")[-1].strip() == str(gold))
+
+    calls = _fake_engine(monkeypatch, {"exact@v1": exact, "boom@v1": lambda o, g, **c: 1 / 0})
+    reward = ScienceAnswerReward()
+    meta = {"checker": "engine", "verifier": "exact@v1", "gold": "42", "verifier_cfg": '{"k": 1}'}
+    assert reward.score("work...\nFinal answer: 42", meta).value == 1.0
+    assert calls[-1] == ("work...\nFinal answer: 42", "42", {"k": 1})  # whole text, cfg decoded
+    assert reward.score("42", meta, submitted=True).value == 1.0  # prefix added for submit
+    assert calls[-1][0] == "Final answer: 42"
+    assert reward.score("Final answer: 41", meta).note == "wrong"
+    assert reward.score("no answer here", meta).note == "engine_unscored"  # engine None -> 0
+    structured = {**meta, "gold": '{"rows": [1, 2]}', "gold_json": "1"}
+    reward.score("Final answer: x", structured)
+    assert calls[-1][1] == {"rows": [1, 2]}
+    boom = reward.score("Final answer: 1", {**meta, "verifier": "boom@v1"})
+    assert boom.value is None and boom.note == "unmeasured:engine_error:ZeroDivisionError"
+
+
+def test_engine_checker_refusals_and_unavailable_engine(monkeypatch: pytest.MonkeyPatch) -> None:
+    _fake_engine(monkeypatch, {"half@v1": lambda o, g: 0.5, "odd@v1": lambda o, g: 7})
+    reward = ScienceAnswerReward()
+    base = {"checker": "engine", "verifier": "half@v1", "gold": "1"}
+    assert reward.score("Final answer: 1", base).note == "partial"
+    assert reward.score("Final answer: 1", {**base, "verifier": "odd@v1"}).value is None
+    assert reward.score("x", {**base, "verifier": "nope"}).note.startswith("bad_task:verifier")
+    assert reward.score("x", {**base, "verifier": "gone@v1"}).note.startswith("bad_task:verifier")
+    assert reward.score("x", {**base, "verifier_cfg": "[1]"}).note.startswith(
+        "bad_task:verifier_cfg"
+    )
+    assert reward.score("x", {**base, "gold_json": "1", "gold": "{"}).note.startswith(
+        "bad_task:gold"
+    )
+    import sys
+
+    monkeypatch.setitem(sys.modules, "aidef", None)  # import aidef -> ImportError
+    gone = reward.score("Final answer: 1", base)
+    assert gone.value is None and gone.note == "unmeasured:engine_unavailable"
