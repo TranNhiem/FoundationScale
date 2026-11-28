@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
@@ -228,3 +228,43 @@ class ScienceRewardFn:
             submitted=outcome.submitted_answer is not None,
         )
         return RewardVerdict(science_score.value, science_score.note)
+
+
+@dataclass(frozen=True)
+class RoutedRewardFn:
+    """One reward per task KIND, for multi-field runs (``reward.kind="routed"``).
+
+    Each task names its reward in ``task.metadata[key]`` (default ``"reward_kind"``, e.g. ``"math"``
+    or ``"science"``) and is scored by that route's ``RewardFn``, unchanged -- abstentions stay
+    abstentions, notes stay notes. A task with no such key, or a kind with no route, is a data bug:
+    it RAISES naming the task, the field and the configured routes, rather than scoring 0 or
+    abstaining, so a mislabelled task file cannot quietly train on the wrong reward.
+    """
+
+    routes: Mapping[str, RewardFn]
+    key: str = "reward_kind"
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.routes, Mapping) or not self.routes:
+            raise RewardFnRefusal(
+                f"RoutedRewardFn: field 'routes' is {_described(self.routes)}: it must be a "
+                f"non-empty mapping of reward kind -> RewardFn"
+            )
+        for name, fn in self.routes.items():
+            if not isinstance(name, str) or not name or not callable(getattr(fn, "score", None)):
+                raise RewardFnRefusal(
+                    f"RoutedRewardFn: route {_described(name)} -> {_described(fn)}: expected a "
+                    f"non-empty str naming a RewardFn with a score() method"
+                )
+        if not isinstance(self.key, str) or not self.key:
+            raise RewardFnRefusal(f"RoutedRewardFn: field 'key' is {_described(self.key)}")
+
+    async def score(self, task: EpisodeTask, outcome: EpisodeOutcome) -> RewardVerdict:
+        kind = (task.metadata or {}).get(self.key)
+        route = self.routes.get(kind) if isinstance(kind, str) else None
+        if route is None:
+            raise RewardFnRefusal(
+                f"RoutedRewardFn: task {task.uid!r} metadata[{self.key!r}] is {_described(kind)}: "
+                f"it must name one of the configured routes {sorted(self.routes)}"
+            )
+        return await route.score(task, outcome)

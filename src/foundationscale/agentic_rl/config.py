@@ -41,6 +41,7 @@ strips it before any key is validated and never treats it as an unknown key.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import types
 import typing
@@ -441,7 +442,7 @@ class JudgeConfig:
 class RewardConfig:
     # Required for kind="music" (the scorer converts ABC with it); unused (None) otherwise.
     abc2midi_bin: str | None
-    kind: Literal["music", "math", "swe", "judge", "science"] = "music"
+    kind: Literal["music", "math", "swe", "judge", "science", "routed"] = "music"
     timeout_s: float = 60.0
     # Required for kind="judge"; None otherwise.
     judge: JudgeConfig | None = None
@@ -452,6 +453,9 @@ class RewardConfig:
     partial_credit: bool = False
     # kind="swe" + partial_credit only: an unresolved episode with a malformed tool call scores 0.0.
     format_gate: bool = False
+    # kind="routed" only: the reward kinds a multi-field run routes to, per task, by the task's
+    # metadata["reward_kind"] (rewards.base.RoutedRewardFn). Empty otherwise.
+    routes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1487,6 +1491,7 @@ def _build_reward(
             "swe_tamper",
             "partial_credit",
             "format_gate",
+            "routes",
             *_JUDGE_KEYS,
         }
     )
@@ -1501,11 +1506,12 @@ def _build_reward(
         required=False,
         provenance=provenance,
     )
-    if kind not in ("music", "math", "swe", "judge", "science"):
+    if kind not in ("music", "math", "swe", "judge", "science", "routed"):
         raise AgenticConfigRefusal(
             f"reward.kind: is {_described(kind)}, but this plane builds only 'music', 'math', "
-            f"'swe', 'judge' and 'science'"
+            f"'swe', 'judge', 'science' and 'routed'"
         )
+    routes = _resolve_routes(section, local_overrides, provenance, kind=kind)
     abc2midi_bin = _resolve_scalar(
         dotted_key="reward.abc2midi_bin",
         field_name="abc2midi_bin",
@@ -1588,7 +1594,52 @@ def _build_reward(
         format_gate=format_gate,
         judge=judge,
         swe_tamper=swe_tamper,
+        routes=routes,
     )
+
+
+# Reward kinds a routed (multi-field) run can route to: the ones whose scorer needs no per-run
+# setup beyond the task's own metadata and share the local tool environment.
+ROUTABLE_KINDS = ("math", "science")
+
+
+def _resolve_routes(
+    section: Mapping[str, Any],
+    overrides: Mapping[str, Any],
+    provenance: dict[str, Provenance],
+    *,
+    kind: str,
+) -> tuple[str, ...]:
+    """``reward.routes``: required (a non-empty list of distinct ROUTABLE_KINDS) when
+    ``reward.kind == "routed"``; refused otherwise, naming the field."""
+    if "reward.routes" in overrides:
+        raw, provenance["reward.routes"] = overrides["reward.routes"], "cli"
+    elif "routes" in section:
+        raw, provenance["reward.routes"] = section["routes"], "config"
+    else:
+        raw = None
+    if kind != "routed":
+        if raw is not None:
+            raise AgenticConfigRefusal(
+                f"reward.routes: is set, but reward.kind={kind!r} never reads it -- only "
+                f"reward.kind='routed' routes rewards per task"
+            )
+        return ()
+    if isinstance(raw, str):  # a CLI override arrives as text: accept a JSON list
+        with contextlib.suppress(ValueError):
+            raw = json.loads(raw)
+    if (
+        not isinstance(raw, list)
+        or not raw
+        or not all(isinstance(r, str) for r in raw)
+        or len(set(raw)) != len(raw)
+        or not set(raw) <= set(ROUTABLE_KINDS)
+    ):
+        raise AgenticConfigRefusal(
+            f"reward.routes: is {_described(raw)}: reward.kind='routed' needs a non-empty list of "
+            f"distinct reward kinds from {list(ROUTABLE_KINDS)}"
+        )
+    return tuple(raw)
 
 
 # reward.judge_* keys -> (JudgeConfig field, type, default, required when kind == "judge")

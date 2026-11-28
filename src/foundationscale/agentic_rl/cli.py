@@ -61,7 +61,12 @@ from foundationscale.agentic_rl.harness.gemma4_protocol import (
     from_hf_tokenizer as gemma4_inline_from_hf,
 )
 from foundationscale.agentic_rl.harness.native_tool_loop import CompactionPolicy, NativeToolLoop
-from foundationscale.agentic_rl.rewards.base import MathRewardFn, MusicRewardFn, ScienceRewardFn
+from foundationscale.agentic_rl.rewards.base import (
+    MathRewardFn,
+    MusicRewardFn,
+    RoutedRewardFn,
+    ScienceRewardFn,
+)
 from foundationscale.agentic_rl.rewards.judge import (
     JudgeRewardFn,
     OpenAIJudgeClient,
@@ -314,8 +319,21 @@ def _judge_setup(config: AgenticRLConfig) -> _JudgeSetup:
 
 def _reward_scorer(
     config: AgenticRLConfig,
-) -> MusicReward | MathAnswerReward | ScienceAnswerReward | SweReward | _JudgeSetup:
-    """The scorer ``reward.kind`` names (built without a GPU, so ``--dry-run`` checks it)."""
+) -> (
+    MusicReward
+    | MathAnswerReward
+    | ScienceAnswerReward
+    | SweReward
+    | _JudgeSetup
+    | dict[str, MathAnswerReward | ScienceAnswerReward]
+):
+    """The scorer ``reward.kind`` names (built without a GPU, so ``--dry-run`` checks it); for
+    ``reward.kind="routed"`` one scorer per route."""
+    if config.reward.kind == "routed":
+        return {
+            route: MathAnswerReward() if route == "math" else ScienceAnswerReward()
+            for route in config.reward.routes
+        }
     if config.reward.kind == "judge":
         return _judge_setup(config)
     if config.reward.kind == "math":
@@ -432,8 +450,21 @@ def _build_real_run(config: AgenticRLConfig) -> RolloutHost:
     )
     fleet = EngineFleet(servers=_engine_servers(config))
     scorer = _reward_scorer(config)
-    reward: MusicRewardFn | MathRewardFn | ScienceRewardFn | SweReward | JudgeRewardFn
-    if isinstance(scorer, _JudgeSetup):
+    reward: (
+        MusicRewardFn | MathRewardFn | ScienceRewardFn | SweReward | JudgeRewardFn | RoutedRewardFn
+    )
+    if isinstance(scorer, dict):
+        reward = RoutedRewardFn(
+            routes={
+                route: (
+                    MathRewardFn(scorer=sub, decode=chat_tokenizer.decode)
+                    if isinstance(sub, MathAnswerReward)
+                    else ScienceRewardFn(scorer=sub, decode=chat_tokenizer.decode)
+                )
+                for route, sub in scorer.items()
+            }
+        )
+    elif isinstance(scorer, _JudgeSetup):
         judge = config.reward.judge
         assert judge is not None
         reward = JudgeRewardFn(

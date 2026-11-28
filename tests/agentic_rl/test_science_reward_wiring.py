@@ -58,7 +58,7 @@ def test_science_kind_needs_no_abc2midi_and_refuses_an_unused_one() -> None:
 
 
 def test_unknown_kind_refusal_names_science() -> None:
-    with pytest.raises(AgenticConfigRefusal, match="'judge' and 'science'"):
+    with pytest.raises(AgenticConfigRefusal, match="'science' and 'routed'"):
         build_config(_raw({"kind": "chemistry"}), {})
 
 
