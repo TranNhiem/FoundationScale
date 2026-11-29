@@ -1,0 +1,17 @@
+{
+  "kind": "malformed",
+  "request": {
+    "action": "check",
+    "campaign_spec": {
+      "proposer": {
+        "name": "not-a-proposer",
+        "min_rows": 1,
+        "require_model": false,
+        "seed": 0
+      }
+    },
+    "ledger_dir": "ledger"
+  },
+  "expected_status": "REFUSED",
+  "why": "The proposer name is outside the allowed catalog, optuna, optuna-cma and llm choices, which is an AR-IN-008 BLOCK input violation. The otherwise incomplete spec also fails required-field checks, so the action must REFUSE without invoking any proposer or connector."
+}

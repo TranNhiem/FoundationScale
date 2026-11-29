@@ -1,0 +1,6 @@
+{
+  "skill": "fs_launch",
+  "side_effects": "launches_jobs",
+  "why": "submits FoundationScale launches after a typed confirmation hash",
+  "audited_safe_fixtures": "2026-11-29: every fixture targets a nonexistent spec without a valid hash and is refusal-only; good is not_applicable; refusals verified to write nothing"
+}

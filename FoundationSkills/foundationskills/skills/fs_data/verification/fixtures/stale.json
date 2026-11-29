@@ -1,0 +1,17 @@
+{
+  "kind": "stale",
+  "request": {
+    "sources": [],
+    "pipeline": {},
+    "workflow_record": {
+      "workflow": "fs_data",
+      "verdict": "PASS",
+      "outputs": {
+        "dataset": "old/dataset",
+        "readiness_report": "old/readiness.json"
+      }
+    }
+  },
+  "expected_status": "REFUSED",
+  "why": "A stale caller-supplied workflow_record is only an ignored additional property and is not evidence of a current run. With neither sources nor a pipeline, FD-IN-001 requires REFUSED 96 before composition and no new artifact may be written."
+}

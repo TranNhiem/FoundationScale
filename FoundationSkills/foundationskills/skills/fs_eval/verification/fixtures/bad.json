@@ -1,0 +1,11 @@
+{
+  "kind": "bad",
+  "request": {
+    "checkpoint": " ",
+    "run_manifest": "\t",
+    "eval_cache": "/eval/cache",
+    "out": "/out/q3"
+  },
+  "expected_status": "REFUSED",
+  "why": "Whitespace-only checkpoint and run_manifest values are empty after strip(), so neither supplies evaluation work. FE-IN-001 requires REFUSED 96 before run_step can invoke evaluation; the cache and output paths must not be used and nothing is written."
+}

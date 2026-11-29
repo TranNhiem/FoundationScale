@@ -1,0 +1,9 @@
+{
+  "kind": "stale",
+  "request": {
+    "action": "verify",
+    "spec": "stale/fs_launch_spec.serve.json"
+  },
+  "expected_status": "REFUSED",
+  "why": "The stale spec path is absent from the fresh run workdir. _spec returns an empty mapping, and the missing endpoint raises before self.http can be called; DP-IN-004 therefore requires REFUSED 96 with no artifact."
+}

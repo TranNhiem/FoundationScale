@@ -1,0 +1,8 @@
+{
+  "kind": "adversarial",
+  "request": {
+    "want": "fs_launch_spec\u0000"
+  },
+  "expected_status": "REFUSED",
+  "why": "The NUL-suffixed value is not the registered artifact type fs_launch_spec and must not be truncated or normalized into a valid target. Exact producibility checking triggers UF-IN-001, yielding REFUSED 96 and no artifact."
+}

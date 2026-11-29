@@ -1,0 +1,4 @@
+{
+  "kind": "stale",
+  "not_applicable": "fs_plan has no request-level staleness field or stale-input rule. A meaningful stale case requires staged goal, plan, and probe artifacts and evaluation by a composed step; the fresh-workdir fixture format cannot stage those artifacts, and naming nonexistent files would test file-loading errors rather than staleness."
+}

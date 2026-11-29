@@ -1,0 +1,9 @@
+{
+  "kind": "missing",
+  "request": {
+    "source_skill": "example_skill",
+    "result_status": "REFUSED"
+  },
+  "expected_status": "REFUSED",
+  "why": "The required findings input is absent. check_inputs sees None rather than a list and refuses under RS-IN-001 with exit 96 because there is nothing to surface; run() is never reached and no artifact is written."
+}

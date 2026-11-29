@@ -1,0 +1,11 @@
+{
+  "kind": "bad",
+  "request": {
+    "action": "plan",
+    "model_id": "octo-base-libero",
+    "mode": "eval",
+    "out": "vla/octo_spatial.json"
+  },
+  "expected_status": "REFUSED",
+  "why": "octo-base-libero has no row in FoundationScale's VLA registry. VL-IN-001 requires REFUSED 96, naming the SUPPORTED ids, and no launch spec may be rendered."
+}

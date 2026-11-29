@@ -1,0 +1,20 @@
+{
+  "kind": "truncated",
+  "request": {
+    "action": "check",
+    "campaign_spec": {
+      "objective": {
+        "metric": "val_accuracy",
+        "direction": "max"
+      },
+      "eval_policy": {
+        "metrics": [
+          "val_accuracy"
+        ]
+      }
+    },
+    "ledger_dir": "ledger"
+  },
+  "expected_status": "REFUSED",
+  "why": "This truncated spec ends after partial objective and eval-policy data. The sealed base, positive budget, eval-policy fingerprint and valid seed plan are missing, so AR-IN-002, AR-IN-003, AR-IN-004 and AR-IN-007 require REFUSED 96 during input validation."
+}

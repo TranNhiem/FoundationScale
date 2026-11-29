@@ -1,0 +1,5 @@
+{
+  "skill": "compression",
+  "side_effects": "launches_jobs",
+  "why": "Reclassified by audit 2026-11-29: the skill code calls subprocess / launch functions (compression: skill.py, preflight.py, serve_bench.py; vla: skill.py). The normal check/plan path runs a local preflight probe and can write cap.json and preflight.log; plan and verify can also write skill artifacts. The skill only emits an fs_launch_spec for the GPU worker\u2014the user must launch it separately\u2014so this code does not submit jobs, access the network, download assets, or deploy anything. All applicable fixtures therefore use early-refusal paths and do not invoke preflight or artifact writing."
+}

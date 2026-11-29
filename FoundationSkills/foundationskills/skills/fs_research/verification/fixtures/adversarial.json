@@ -1,0 +1,10 @@
+{
+  "kind": "adversarial",
+  "request": {
+    "goal_spec": "goals/measure_loss.goal.json",
+    "record_dir": "../../escape-research",
+    "claims": []
+  },
+  "expected_status": "REFUSED",
+  "why": "The adversarial traversal-like record_dir must never be reached: the empty claims list independently triggers FR-IN-001 first. The skill must return REFUSED 96 without creating research_findings or writing outside the fresh workdir."
+}

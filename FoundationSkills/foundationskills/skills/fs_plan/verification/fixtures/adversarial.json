@@ -1,0 +1,11 @@
+{
+  "kind": "adversarial",
+  "request": {
+    "goal": "",
+    "probe_report": "probe.json",
+    "out": "../../outside/workflow.json",
+    "output_root": "../../outside/runs"
+  },
+  "expected_status": "REFUSED",
+  "why": "Adversarial relative output paths attempt to escape the run workdir, but the blank goal triggers FP-IN-001 first. The result must be REFUSED 96; neither out nor output_root may be reached and refused_writes_nothing must hold."
+}

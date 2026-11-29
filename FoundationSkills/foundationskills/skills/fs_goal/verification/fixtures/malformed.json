@@ -1,0 +1,12 @@
+{
+  "kind": "malformed",
+  "request": {
+    "answers": [
+      "objective",
+      "answer Turkish medical board questions"
+    ],
+    "confirmed": true
+  },
+  "expected_status": "REFUSED",
+  "why": "answers is an array rather than an object, so input validation fires FG-IN-001. The required result is REFUSED 96 with the malformed input named and nothing written."
+}

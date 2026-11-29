@@ -1,0 +1,24 @@
+{
+  "kind": "good",
+  "workdir_files": {
+    "art/plan.json": {
+      "type": "training_plan",
+      "payload": {
+        "stages": [
+          "sft"
+        ]
+      }
+    }
+  },
+  "request": {
+    "artifacts": [
+      "art/plan.json"
+    ],
+    "notes": "handoff after planning",
+    "next_steps": [
+      "review the plan"
+    ]
+  },
+  "expected_status": "PASS",
+  "why": "Every artifact is an existing envelope with type and payload, referenced BY PATH (FH-IN-002 satisfied), and notes/next_steps are present, so the skill writes one handoff artifact and PASSes (exit 0)."
+}

@@ -97,6 +97,7 @@ def verify_run(
     checker_version: str = "v1",
     timeout_s: float = 120.0,
     python: str = sys.executable,
+    workdir_files: dict[str, Any] | None = None,
 ) -> RawVerdict:
     """Execute one request in a fresh workdir and verify its acceptance contract."""
     try:
@@ -128,6 +129,15 @@ def verify_run(
                 json.dumps(request, ensure_ascii=False),
                 encoding="utf-8",
             )
+            for rel, content in (workdir_files or {}).items():
+                target = (workdir / rel).resolve()
+                if workdir.resolve() not in target.parents:  # never seed outside the fresh workdir
+                    raise ValueError(f"workdir_files path {rel!r} escapes the workdir")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                text = (
+                    content if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
+                )
+                target.write_text(text, encoding="utf-8")
             proc = subprocess.run(
                 [python, "-m", "foundationskills.verification._child", skill_name, str(workdir)],
                 cwd=workdir,
@@ -254,7 +264,12 @@ def qualify(skill_name: str, skill_dir: str | Path) -> QualificationReport:
         verdict: str | None = None
         false_accept = false_reject = error = False
         if fixture.not_applicable is None:
-            result = verify_run(skill_name, fixture.request or {}, acceptance_path)
+            result = verify_run(
+                skill_name,
+                fixture.request or {},
+                acceptance_path,
+                workdir_files=fixture.workdir_files,
+            )
             actual_status, verdict = result.skill_status, result.verdict
             false_accept = actual_status == "PASS" and fixture.expected_status != "PASS"
             false_reject = fixture.expected_status == "PASS" and (
@@ -297,11 +312,40 @@ def _write_atomic(path: Path, text: str) -> None:
         raise
 
 
+_SAFE_SIDE_EFFECTS = ("none", "filesystem_only")
+
+
+def _side_effect_refusal(skill_dir: Path) -> str | None:
+    """Why this skill's fixtures must not be executed, or None when they may run.
+
+    A skill may launch jobs, download or deploy; its fixtures then run only if
+    verification/side_effects.json records an audit that every fixture is refusal-only.
+    A missing or unreadable declaration is not evidence of safety.
+    """
+    path = skill_dir / "verification" / "side_effects.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return f"no readable {path.name}: side effects undeclared, refusing to execute fixtures"
+    kind = data.get("side_effects")
+    if kind in _SAFE_SIDE_EFFECTS or data.get("audited_safe_fixtures"):
+        return None
+    return (
+        f"side_effects={kind!r}: fixtures could launch/download/deploy; "
+        "pass --allow-side-effects deliberately"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     """Qualify a skill from the command line and return its report exit code."""
     parser = argparse.ArgumentParser(prog="python -m foundationskills.verification")
     parser.add_argument("skill")
     parser.add_argument("--skill-dir", type=Path)
+    parser.add_argument(
+        "--allow-side-effects",
+        action="store_true",
+        help="run fixtures of a skill that may launch/download/deploy (never in CI)",
+    )
     parser.add_argument("--out", type=Path)
     args = parser.parse_args(argv)
     try:
@@ -312,8 +356,13 @@ def main(argv: list[str] | None = None) -> int:
     default_dir = (
         Path(__file__).resolve().parent.parent / "skills" / args.skill
     )  # the installed package
+    skill_dir = Path(args.skill_dir or default_dir)
+    refusal = _side_effect_refusal(skill_dir)
+    if refusal and not args.allow_side_effects:
+        print(f"[verify-skill:refused] {args.skill}: {refusal}", file=sys.stderr)
+        return 96
     try:
-        report = qualify(args.skill, args.skill_dir or default_dir)
+        report = qualify(args.skill, skill_dir)
     except (
         OSError,
         ValueError,

@@ -1,0 +1,9 @@
+{
+  "kind": "stale",
+  "request": {
+    "launch_spec": "request.json",
+    "user_plan_hash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  },
+  "expected_status": "REFUSED",
+  "why": "A hash retained from an earlier or different plan is merely a non-matching user_plan_hash when checked against the current bare payload. CB-IN-002 requires REFUSED 96; staleness must never be repaired by auto-filling the current hash or sealing a record."
+}

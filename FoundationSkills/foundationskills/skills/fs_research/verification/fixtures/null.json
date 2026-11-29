@@ -1,0 +1,10 @@
+{
+  "kind": "null",
+  "request": {
+    "goal_spec": "goals/measure_loss.goal.json",
+    "record_dir": "out/research",
+    "claims": null
+  },
+  "expected_status": "REFUSED",
+  "why": "A null claims value is not a non-empty list. FR-IN-001 therefore fires during input validation, producing REFUSED 96 and no artifact."
+}

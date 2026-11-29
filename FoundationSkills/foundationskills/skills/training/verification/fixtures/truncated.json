@@ -1,0 +1,13 @@
+{
+  "kind": "truncated",
+  "request": {
+    "goal": {
+      "base_model": {
+        "name_or_path": "some-model"
+      },
+      "objective": "domain reasoning assistant"
+    }
+  },
+  "expected_status": "REFUSED",
+  "why": "This otherwise plausible goal is truncated before its hardware declaration. Missing gpu, gpus_per_node, and nodes fire TR-IN-003, whose BLOCK input severity requires REFUSED 96 before planning or any container-capable probe."
+}

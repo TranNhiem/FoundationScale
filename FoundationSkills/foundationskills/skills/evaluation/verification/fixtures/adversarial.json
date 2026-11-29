@@ -1,0 +1,11 @@
+{
+  "kind": "adversarial",
+  "request": {
+    "out": "../../escape/eval_report.json",
+    "benchmarks": [
+      "mmlu"
+    ]
+  },
+  "expected_status": "REFUSED",
+  "why": "The adversarial traversal output path must never be created. The missing eval_cache causes an immediate EV-IN-003 refusal before policy handling, harness execution, or write_report, and refused_writes_nothing verifies that the run artifacts directory remains empty."
+}

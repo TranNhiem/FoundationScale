@@ -1,0 +1,11 @@
+{
+  "kind": "malformed",
+  "request": {
+    "goal": "",
+    "probe_report": {
+      "path": "probe.json"
+    }
+  },
+  "expected_status": "REFUSED",
+  "why": "probe_report has the wrong JSON type and goal is blank. Input-schema validation or the blocking FP-IN-001 check rejects the request before any payload is loaded, yielding REFUSED 96 with no artifacts."
+}

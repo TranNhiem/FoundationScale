@@ -1,0 +1,6 @@
+{
+  "kind": "missing",
+  "request": {},
+  "expected_status": "REFUSED",
+  "why": "The empty request has neither sources nor an explicit pipeline and has no target_format. Blocking DE-IN-001 and DE-IN-002 fire in check_inputs, producing REFUSED 96 without calling recommend_pipeline or run_pipeline."
+}

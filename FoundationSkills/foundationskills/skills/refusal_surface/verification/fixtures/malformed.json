@@ -1,0 +1,14 @@
+{
+  "kind": "malformed",
+  "request": {
+    "findings": {
+      "rule_id": "RS-IN-001",
+      "severity": "BLOCK",
+      "message": "This is one object, not the required finding list."
+    },
+    "source_skill": "example_skill",
+    "result_status": "REFUSED"
+  },
+  "expected_status": "REFUSED",
+  "why": "findings must be a list. A dict triggers RS-IN-001 in check_inputs and REFUSED 96; the skill must not coerce the object into a finding set or write an empty surface."
+}

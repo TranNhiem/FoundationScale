@@ -1,0 +1,5 @@
+{
+  "skill": "probe_first",
+  "side_effects": "filesystem_only",
+  "why": "The skill reads the caller-supplied plan and probe JSON files, computes capability checks in memory, hashes the emitted report, and writes a probe_report artifact through write_artifact. It does not invoke the fskills probe command, start subprocesses or jobs, access the network, download dependencies, or deploy anything."
+}

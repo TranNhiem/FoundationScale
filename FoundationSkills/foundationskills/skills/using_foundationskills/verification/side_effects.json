@@ -1,0 +1,5 @@
+{
+  "skill": "using_foundationskills",
+  "side_effects": "filesystem_only",
+  "why": "Routing reads the registered skill catalogue and routing index, and run writes one skill_route artifact through write_artifact on PASS or UNMEASURED. It performs no network access, downloads, deployments, or job launches; REFUSED input-validation and UF-IN-001 paths return before artifact creation."
+}

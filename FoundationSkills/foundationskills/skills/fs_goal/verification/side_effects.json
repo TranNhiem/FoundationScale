@@ -1,0 +1,5 @@
+{
+  "skill": "fs_goal",
+  "side_effects": "filesystem_only",
+  "why": "fs_goal invokes no other skills and performs no network, download, deployment, or job-launch operation. Its only side effect is write_artifact on the confirmed, complete, valid PASS path, writing one goal_spec beneath request.record_dir or ctx.artifacts_dir. REFUSED, RED, and UNMEASURED paths write nothing."
+}

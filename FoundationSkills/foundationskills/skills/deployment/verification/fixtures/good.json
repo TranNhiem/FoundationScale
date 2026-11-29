@@ -1,0 +1,4 @@
+{
+  "kind": "good",
+  "not_applicable": "No provably side-effect-free PASS path exists for this network-class skill. A plan PASS probes deployment inputs and writes an fs_launch_spec; a verify PASS performs endpoint HTTP requests and GPU placement probes and writes a serving_spec. Executing either PASS path is therefore excluded by the fixture safety rule."
+}

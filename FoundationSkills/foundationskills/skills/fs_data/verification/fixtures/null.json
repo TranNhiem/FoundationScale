@@ -1,0 +1,9 @@
+{
+  "kind": "null",
+  "request": {
+    "sources": null,
+    "pipeline": null
+  },
+  "expected_status": "REFUSED",
+  "why": "Explicit nulls supply neither sources nor a pipeline. They must not be normalized into a runnable request: input validation or FD-IN-001 requires REFUSED 96 before run_step, and REFUSED writes nothing."
+}

@@ -1,0 +1,9 @@
+{
+  "kind": "stale",
+  "request": {
+    "action": "verify",
+    "spec": "stale-launch-spec.json"
+  },
+  "expected_status": "REFUSED",
+  "why": "The stale spec path is absent, so no merge results JSON can be read. ME-IN-005 requires REFUSED 96 with the launch instructions; structural verification and parity are never reached."
+}

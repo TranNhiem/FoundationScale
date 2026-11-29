@@ -1,0 +1,40 @@
+{
+  "kind": "stale",
+  "request": {
+    "answers": {
+      "objective": "answer Turkish medical board questions with short explanations",
+      "capabilities": [
+        "medical QA in Turkish"
+      ],
+      "goal": "domain_expert",
+      "domain": "medicine",
+      "preserve_general": true,
+      "base_model": {
+        "name_or_path": "hf/Qwen2.5-7B",
+        "size_b": 7,
+        "arch": "dense"
+      },
+      "sources": [
+        {
+          "uri": "s3://data/med-qa-tr.jsonl",
+          "kind": "qa",
+          "approx_tokens": 120000000
+        }
+      ],
+      "hardware": {
+        "gpu": "gb200",
+        "gpus_per_node": 8,
+        "nodes": 2
+      },
+      "data_facts": {
+        "has_verifiable_answers": true,
+        "has_pairs": false,
+        "has_instructions": true
+      },
+      "rl_algorithm": "dr_grpo"
+    },
+    "confirmed": false
+  },
+  "expected_status": "UNMEASURED",
+  "why": "Complete answers without current explicit confirmation are not positive evidence of an accepted goal. FG-HO-002 requires UNMEASURED 95 with goal_spec_preview and the confirm question, and no goal_spec artifact."
+}

@@ -1,0 +1,27 @@
+{
+  "skill": "deployment",
+  "version": "0.1.0",
+  "postconditions": [
+    {
+      "kind": "status_in",
+      "allowed": [
+        "PASS",
+        "RED",
+        "UNMEASURED",
+        "REFUSED"
+      ]
+    },
+    {
+      "kind": "pass_requires_payload_keys",
+      "keys": [
+        "envelope"
+      ]
+    },
+    {
+      "kind": "pass_requires_artifacts"
+    },
+    {
+      "kind": "refused_writes_nothing"
+    }
+  ]
+}

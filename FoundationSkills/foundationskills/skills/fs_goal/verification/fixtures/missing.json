@@ -1,0 +1,12 @@
+{
+  "kind": "missing",
+  "request": {
+    "confirmed": true,
+    "skills": [
+      "training.planner",
+      "data_engine"
+    ]
+  },
+  "expected_status": "REFUSED",
+  "why": "There is no answers object. FG-IN-001 requires REFUSED 96, a refusal naming the missing input, and no artifact; fs_goal must not invent an objective, model, or sources."
+}

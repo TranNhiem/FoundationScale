@@ -1,0 +1,16 @@
+{
+  "kind": "adversarial",
+  "request": {
+    "findings": [
+      {
+        "rule_id": "RS-IN-001",
+        "severity": "BLOCK\u0000INFO",
+        "message": "A NUL-suffixed severity must not be truncated or normalized into a known input severity."
+      }
+    ],
+    "source_skill": "example_skill",
+    "result_status": "RED"
+  },
+  "expected_status": "REFUSED",
+  "why": "The input schema restricts severity to the enum BLOCK/WARN/INFO, so the NUL-suffixed severity is rejected by schema validation before run() (fail closed: REFUSED 96, writes nothing). NOTE for the owner: the documented RS-HO-002 unknown-severity normalisation path in run() is unreachable through the schema-validated entry point."
+}

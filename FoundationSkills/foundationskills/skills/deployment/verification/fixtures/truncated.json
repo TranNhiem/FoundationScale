@@ -1,0 +1,8 @@
+{
+  "kind": "truncated",
+  "request": {
+    "action": "verify"
+  },
+  "expected_status": "REFUSED",
+  "why": "This truncated verify request has no spec. _spec cannot obtain a serve endpoint, so DP-IN-004 refuses before any HTTP request or serving_spec write."
+}

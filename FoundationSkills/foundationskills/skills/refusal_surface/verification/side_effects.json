@@ -1,0 +1,5 @@
+{
+  "skill": "refusal_surface",
+  "side_effects": "filesystem_only",
+  "why": "run() seals the finding_set with write_artifact into the context artifacts directory or the request-selected local out directory, and check_handoff may read that file back. Registration only changes in-process registry state; there are no network, subprocess/job, download, or deployment operations."
+}

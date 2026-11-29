@@ -1,0 +1,8 @@
+{
+  "kind": "null",
+  "request": {
+    "want": null
+  },
+  "expected_status": "REFUSED",
+  "why": "A present want must be a nonempty string; JSON null violates the declared schema. Early validation must refuse the request rather than treating null as an omitted want and passing."
+}

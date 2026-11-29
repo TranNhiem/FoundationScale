@@ -1,0 +1,10 @@
+{
+  "kind": "bad",
+  "request": {
+    "goal_spec": "goals/measure_loss.goal.json",
+    "record_dir": "out/research",
+    "claims": []
+  },
+  "expected_status": "REFUSED",
+  "why": "An empty claims list violates FR-IN-001. check_inputs refuses before run_step or write_artifact is reached, so the required result is REFUSED 96 with no research_findings artifact."
+}

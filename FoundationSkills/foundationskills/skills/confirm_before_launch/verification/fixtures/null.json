@@ -1,0 +1,9 @@
+{
+  "kind": "null",
+  "request": {
+    "launch_spec": "request.json",
+    "user_plan_hash": null
+  },
+  "expected_status": "REFUSED",
+  "why": "null is not a user-supplied confirmation string and is invalid under input_schema. If normalized to an absent value it is likewise covered by CB-IN-001; neither path may produce PASS or write an artifact, so the required result is REFUSED 96."
+}

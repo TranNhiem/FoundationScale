@@ -1,0 +1,9 @@
+{
+  "kind": "malformed",
+  "request": {
+    "sources": 0,
+    "pipeline": 0
+  },
+  "expected_status": "REFUSED",
+  "why": "These wrong-typed falsey values are not a source array or pipeline object and provide no runnable input. Input validation or FD-IN-001 must produce REFUSED 96 before data_engine is composed, with no artifacts written."
+}

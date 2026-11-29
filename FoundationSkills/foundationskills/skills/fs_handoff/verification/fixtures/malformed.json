@@ -1,0 +1,9 @@
+{
+  "kind": "malformed",
+  "request": {
+    "artifacts": "request.json",
+    "notes": "artifacts must be an array, not a string"
+  },
+  "expected_status": "REFUSED",
+  "why": "A string is not a non-empty artifacts list. The input contract and FH-IN-001 require REFUSED 96 rather than treating the string as one path, and no artifact is written."
+}

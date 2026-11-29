@@ -1,0 +1,4 @@
+{
+  "kind": "good",
+  "not_applicable": "A PASS requires run_step to execute the composed evaluation skill and its harness, which can launch evaluation jobs, and then requires a workflow_record artifact. There is no provably side-effect-free PASS path, so an executable good fixture is prohibited."
+}

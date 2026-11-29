@@ -1,0 +1,9 @@
+{
+  "kind": "bad",
+  "request": {
+    "launch_spec": "request.json",
+    "user_plan_hash": "0000000000000000"
+  },
+  "expected_status": "REFUSED",
+  "why": "request.json is a readable JSON object and is therefore usable as a bare payload. The non-empty all-zero candidate is not confirmation of its recomputed plan hash, so CB-IN-002 requires REFUSED 96. The skill must not auto-fill the hash, reveal the recomputed value, or write a confirmation record."
+}

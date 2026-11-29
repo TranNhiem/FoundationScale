@@ -1,0 +1,10 @@
+{
+  "kind": "missing",
+  "request": {
+    "action": "plan",
+    "gpu": "GPU-447bb30a",
+    "port": 18841
+  },
+  "expected_status": "REFUSED",
+  "why": "The required model input is missing. The early DP-IN-001 check refuses before filesystem probing, launch-spec emission, network access, or artifact creation."
+}

@@ -1,0 +1,9 @@
+{
+  "kind": "truncated",
+  "request": {
+    "action": "verify",
+    "model_id": "openpi-pi05-libero"
+  },
+  "expected_status": "REFUSED",
+  "why": "The verify request is truncated before its required report reference. With no readable report containing success_rate_pct and episode_errors, VL-IN-004 requires REFUSED 96; absent evidence cannot become PASS."
+}

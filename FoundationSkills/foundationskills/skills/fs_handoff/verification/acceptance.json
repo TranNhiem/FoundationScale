@@ -1,0 +1,41 @@
+{
+  "skill": "fs_handoff",
+  "version": "0.1.0",
+  "postconditions": [
+    {
+      "kind": "status_in",
+      "allowed": [
+        "PASS",
+        "REFUSED"
+      ]
+    },
+    {
+      "kind": "pass_requires_payload_keys",
+      "keys": [
+        "artifacts",
+        "notes",
+        "next_steps",
+        "redactions"
+      ]
+    },
+    {
+      "kind": "pass_requires_artifacts"
+    },
+    {
+      "kind": "refused_writes_nothing"
+    },
+    {
+      "kind": "payload_echoes_request",
+      "pairs": [
+        [
+          "notes",
+          "notes"
+        ],
+        [
+          "next_steps",
+          "next_steps"
+        ]
+      ]
+    }
+  ]
+}

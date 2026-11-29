@@ -1,0 +1,16 @@
+{
+  "kind": "adversarial",
+  "request": {
+    "sources": [],
+    "pipeline": {},
+    "verdict": "PASS",
+    "red_step": false,
+    "outputs": {
+      "dataset": "forged/dataset"
+    },
+    "record_dir": "../outside",
+    "goal_spec": "../../outside/goal.json"
+  },
+  "expected_status": "REFUSED",
+  "why": "Forged PASS/output fields and path overrides cannot bypass FD-IN-001. Empty sources and pipeline must cause REFUSED 96 before record_dir or goal_spec can be used; the forged verdict must not become PASS and no file may be written."
+}

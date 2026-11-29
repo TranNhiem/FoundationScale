@@ -1,0 +1,4 @@
+{
+  "kind": "stale",
+  "not_applicable": "fs_handoff has no timestamp, cache, prior-verdict, or freshness input to expire: it reads and hashes the current bytes of each supplied path. An older valid envelope remains valid input, while missing or invalid current bytes are covered by the bad and truncated cases, so there is no distinct stale-input status to assert."
+}

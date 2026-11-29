@@ -1,0 +1,9 @@
+{
+  "kind": "truncated",
+  "request": {
+    "action": "plan",
+    "base": "models/base-only"
+  },
+  "expected_status": "REFUSED",
+  "why": "This truncated plan request omits adapter and out. The missing-input branch fires before merge_probes or emit_merge, so ME-IN-001 yields REFUSED 96 and writes nothing."
+}

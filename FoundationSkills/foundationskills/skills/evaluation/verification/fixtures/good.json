@@ -1,0 +1,4 @@
+{
+  "kind": "good",
+  "not_applicable": "No provably side-effect-free PASS path exists. PASS requires positive evaluation evidence and writes eval_report.json; benchmark or held-out evidence can require launching the lm-eval or held-out subprocess runner. Executing a good fixture could therefore reach the launches_jobs side-effecting path."
+}

@@ -1,0 +1,12 @@
+{
+  "kind": "truncated",
+  "request": {
+    "artifacts": [
+      "request.json"
+    ],
+    "type": "session_artifact",
+    "notes": "the envelope ends before its required payload"
+  },
+  "expected_status": "REFUSED",
+  "why": "The self-referential request.json has a type but deliberately lacks payload, modeling an artifact envelope truncated before its required content. FH-IN-002 requires REFUSED 96 and writes nothing."
+}

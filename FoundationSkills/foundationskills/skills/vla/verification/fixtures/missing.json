@@ -1,0 +1,10 @@
+{
+  "kind": "missing",
+  "request": {
+    "action": "plan",
+    "model_id": "openpi-pi05-libero",
+    "mode": "eval"
+  },
+  "expected_status": "REFUSED",
+  "why": "The eval request omits the required report output path. VL-IN-003 requires REFUSED 96 because run() must not construct a spec without a valid out path."
+}

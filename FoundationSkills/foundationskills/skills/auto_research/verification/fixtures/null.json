@@ -1,0 +1,10 @@
+{
+  "kind": "null",
+  "request": {
+    "action": null,
+    "campaign_spec": null,
+    "ledger_dir": null
+  },
+  "expected_status": "REFUSED",
+  "why": "The code normalises a null action to check and a null campaign_spec to an empty mapping, with the ledger defaulting inside the fresh workdir. check_spec then emits BLOCK input findings for the absent campaign fields, requiring REFUSED 96 and no artifacts."
+}

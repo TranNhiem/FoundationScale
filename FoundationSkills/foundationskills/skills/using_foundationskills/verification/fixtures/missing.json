@@ -1,0 +1,11 @@
+{
+  "kind": "missing",
+  "request": {
+    "have": [
+      "training_plan"
+    ],
+    "want": "fs_launch_spec"
+  },
+  "expected_status": "REFUSED",
+  "why": "training.emit consumes both training_plan and dataset; omitting dataset leaves plan_chain without a route, so run surfaces UF-IN-001 and returns REFUSED 96 before writing skill_route."
+}

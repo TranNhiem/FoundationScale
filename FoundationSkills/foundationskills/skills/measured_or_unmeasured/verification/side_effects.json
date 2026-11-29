@@ -1,0 +1,5 @@
+{
+  "skill": "measured_or_unmeasured",
+  "side_effects": "filesystem_only",
+  "why": "reads evidence pointers and seals a corrected claim set"
+}

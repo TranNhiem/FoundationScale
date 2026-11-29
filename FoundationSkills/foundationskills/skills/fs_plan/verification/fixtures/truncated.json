@@ -1,0 +1,4 @@
+{
+  "kind": "truncated",
+  "not_applicable": "Truncation applies to the contents of a goal_spec or probe_report file, but fixtures cannot stage such a file in the runner's fresh workdir. A truncated fixture document would itself be invalid JSON, while merely naming a nonexistent truncated file would raise during load_payload and produce a verifier ERROR rather than a defined fs_plan status."
+}

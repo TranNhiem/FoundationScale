@@ -1,0 +1,20 @@
+{
+  "kind": "good",
+  "request": {
+    "findings": [
+      {
+        "rule_id": "RS-IN-001",
+        "severity": "BLOCK",
+        "message": "The upstream skill refused because there was nothing to surface.",
+        "evidence": {
+          "upstream_status": "REFUSED"
+        },
+        "recovery": "Provide a non-empty finding set."
+      }
+    ],
+    "source_skill": "example_skill",
+    "result_status": "REFUSED"
+  },
+  "expected_status": "PASS",
+  "why": "RS-IN-001 is declared by refusal_surface itself and BLOCK is a known severity. The entry therefore retains its declared citation, triggers neither RS-HO-001 nor RS-HO-002, and is sealed as a finding_set with PASS 0."
+}

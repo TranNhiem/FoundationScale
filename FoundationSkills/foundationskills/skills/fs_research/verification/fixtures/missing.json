@@ -1,0 +1,9 @@
+{
+  "kind": "missing",
+  "request": {
+    "goal_spec": "goals/measure_loss.goal.json",
+    "record_dir": "out/research"
+  },
+  "expected_status": "REFUSED",
+  "why": "The claims key is absent. FR-IN-001 treats a missing claims list exactly like an empty one: REFUSED 96 during input checking, before composition or artifact writing."
+}

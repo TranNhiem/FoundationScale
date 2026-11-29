@@ -1,0 +1,4 @@
+{
+  "kind": "good",
+  "not_applicable": "A portable PASS request needs a readable fs_launch_spec and the exact plan_hash recomputed from that spec. The fixture runner provisions only request.json, not a separate spec/hash pair. Using request.json itself as the bare payload would include user_plan_hash in the object being hashed, creating a self-reference rather than a provably correct confirmation. No external spec or precomputed hash can therefore be assumed by this fixture."
+}

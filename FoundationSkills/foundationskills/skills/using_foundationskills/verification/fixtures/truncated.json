@@ -1,0 +1,8 @@
+{
+  "kind": "truncated",
+  "request": {
+    "intent": ""
+  },
+  "expected_status": "REFUSED",
+  "why": "A truncated empty intent violates input_schema's minLength of 1. Schema validation must refuse the request before routing or artifact creation."
+}

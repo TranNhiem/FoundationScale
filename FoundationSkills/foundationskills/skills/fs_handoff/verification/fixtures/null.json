@@ -1,0 +1,10 @@
+{
+  "kind": "null",
+  "request": {
+    "artifacts": null,
+    "notes": "null supplies nothing to hand off",
+    "next_steps": []
+  },
+  "expected_status": "REFUSED",
+  "why": "An explicit null artifacts value supplies no artifact list. FH-IN-001 requires REFUSED 96, and the refusal path must leave the artifacts directory empty."
+}

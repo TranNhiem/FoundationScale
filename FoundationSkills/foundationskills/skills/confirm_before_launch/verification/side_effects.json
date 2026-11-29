@@ -1,0 +1,5 @@
+{
+  "skill": "confirm_before_launch",
+  "side_effects": "filesystem_only",
+  "why": "The skill reads and hashes a local launch_spec and, only on PASS, writes confirmation_record.json through write_artifact to the requested output directory or the run artifacts directory. Refusals write no record. It never invokes fskills launch and contains no submission, job-launch, network, download, or deployment operation."
+}

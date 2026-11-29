@@ -1,0 +1,11 @@
+{
+  "kind": "null",
+  "request": {
+    "action": null,
+    "model_id": null,
+    "mode": null,
+    "out": null
+  },
+  "expected_status": "REFUSED",
+  "why": "A null model_id supplies no registry identity and becomes the empty id during input checking. It cannot match a registry row, so VL-IN-001 requires REFUSED 96 instead of selecting a default policy."
+}

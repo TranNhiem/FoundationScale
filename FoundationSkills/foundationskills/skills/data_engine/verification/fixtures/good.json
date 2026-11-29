@@ -1,0 +1,4 @@
+{
+  "kind": "good",
+  "not_applicable": "A PASS requires recommend_pipeline or an explicit pipeline to reach run_pipeline, followed by readiness construction and artifact writes. The supplied code does not establish a provably download/network-free PASS path: HF ingestion, benchmark downloads, and backend-using ops are in scope. Because data_engine is classified as downloads, no positive pipeline execution is used as a fixture."
+}

@@ -1,0 +1,41 @@
+{
+  "skill": "refusal_surface",
+  "version": "0.1.0",
+  "postconditions": [
+    {
+      "kind": "status_in",
+      "allowed": [
+        "PASS",
+        "RED",
+        "REFUSED"
+      ]
+    },
+    {
+      "kind": "pass_requires_payload_keys",
+      "keys": [
+        "source_skill",
+        "result_status",
+        "findings"
+      ]
+    },
+    {
+      "kind": "pass_requires_artifacts"
+    },
+    {
+      "kind": "refused_writes_nothing"
+    },
+    {
+      "kind": "payload_echoes_request",
+      "pairs": [
+        [
+          "source_skill",
+          "source_skill"
+        ],
+        [
+          "result_status",
+          "result_status"
+        ]
+      ]
+    }
+  ]
+}

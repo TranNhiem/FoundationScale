@@ -1,0 +1,11 @@
+{
+  "kind": "null",
+  "request": {
+    "action": null,
+    "base": null,
+    "adapter": null,
+    "out": null
+  },
+  "expected_status": "REFUSED",
+  "why": "A null action falls back to plan and the three null path values are treated as missing. ME-IN-001 refuses the request before filesystem probing or artifact creation."
+}

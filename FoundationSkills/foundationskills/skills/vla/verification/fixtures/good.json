@@ -1,0 +1,11 @@
+{
+  "kind": "good",
+  "request": {
+    "action": "plan",
+    "model_id": "openpi-pi05-libero",
+    "mode": "eval",
+    "out": "vla/openpi_spatial.json"
+  },
+  "expected_status": "PASS",
+  "why": "This SUPPORTED registry row has a Level 3 eval step and a nonempty report path. Planning renders and writes the fs_launch_spec, so the skill exits PASS 0 with an artifact; it does not launch the rendered job."
+}

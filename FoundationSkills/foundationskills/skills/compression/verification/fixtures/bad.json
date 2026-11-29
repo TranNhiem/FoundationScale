@@ -1,0 +1,9 @@
+{
+  "kind": "bad",
+  "request": {
+    "action": "plan",
+    "format": "gptq"
+  },
+  "expected_status": "REFUSED",
+  "why": "GPTQ is outside the v1 RTN format and is explicitly deferred. CP-IN-003 requires REFUSED 96; this check occurs before budget, model, or preflight handling, so nothing is probed or written."
+}

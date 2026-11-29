@@ -1,0 +1,17 @@
+{
+  "kind": "bad",
+  "request": {
+    "findings": [
+      {
+        "rule_id": "PF-IN-999",
+        "severity": "BLOCK",
+        "message": "The model invented a rule id instead of citing a declared validation rule."
+      }
+    ],
+    "source_skill": "example_skill",
+    "result_status": "RED",
+    "out": "red_seal.json"
+  },
+  "expected_status": "RED",
+  "why": "PF-IN-999 is the skill's documented undeclared-id example. RS-HO-001 requires RED 5; the emitted entry must cite RS-HO-001 and retain PF-IN-999 only as evidence.source_rule_id. The required RED seal is directed to the workdir root rather than the artifacts directory."
+}

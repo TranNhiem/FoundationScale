@@ -1,0 +1,9 @@
+{
+  "kind": "malformed",
+  "request": {
+    "action": "verify",
+    "spec": ""
+  },
+  "expected_status": "REFUSED",
+  "why": "An empty verify spec cannot supply a readable merge results document or its verification object. _check_verify converts that failure into ME-IN-005 and REFUSED 96 rather than entering _verify or running parity."
+}

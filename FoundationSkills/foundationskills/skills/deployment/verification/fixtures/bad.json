@@ -1,0 +1,12 @@
+{
+  "kind": "bad",
+  "request": {
+    "action": "plan",
+    "model": "",
+    "adapter": "runs/sft/final",
+    "gpu": "GPU-447bb30a",
+    "port": 18841
+  },
+  "expected_status": "REFUSED",
+  "why": "A blank model is invalid input. check_inputs returns DP-IN-001 before serve_probes, emit_serve, any endpoint access, or artifact writing, so the contract requires REFUSED 96."
+}

@@ -1,0 +1,5 @@
+{
+  "skill": "deployment",
+  "side_effects": "network",
+  "why": "The verify action performs HTTP requests to /v1/models and /v1/chat/completions and runs local process/GPU placement probes. The plan action writes an fs_launch_spec but does not launch or submit the server; launching is explicitly left to a separate user-confirmed fskills command. The code does not download anything, so network is the strongest applicable side-effect class."
+}

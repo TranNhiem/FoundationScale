@@ -1,0 +1,34 @@
+{
+  "kind": "bad",
+  "request": {
+    "action": "check",
+    "campaign_spec": {
+      "objective": {
+        "metric": "val_accuracy",
+        "direction": "max"
+      },
+      "base": {
+        "model": "base",
+        "fingerprint": "sha256:not-hex"
+      },
+      "budget": {
+        "gpu_hours_total": 0,
+        "max_runs": 0
+      },
+      "eval_policy": {
+        "fingerprint": "sha256:not-hex",
+        "metrics": [
+          "val_accuracy"
+        ]
+      },
+      "seeds": {
+        "baseline_repeats": 0,
+        "confirm_repeats": 0,
+        "seed_list": []
+      }
+    },
+    "ledger_dir": "ledger"
+  },
+  "expected_status": "REFUSED",
+  "why": "A zero budget violates AR-IN-003, malformed fingerprints violate AR-IN-002/AR-IN-004, and the empty seed plan with zero repeats violates AR-IN-007. These BLOCK input findings require REFUSED 96 before check can run or write anything."
+}

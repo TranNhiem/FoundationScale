@@ -1,0 +1,9 @@
+{
+  "kind": "null",
+  "request": {
+    "out": "eval_report.json",
+    "heldout": null
+  },
+  "expected_status": "REFUSED",
+  "why": "A null heldout value is not a runnable held-out configuration and the request has no benchmarks. Validation or EV-IN-005 refuses the empty evaluation request before checkpoint execution, with no report or artifacts."
+}

@@ -1,0 +1,20 @@
+{
+  "kind": "stale",
+  "request": {
+    "action": "envelope",
+    "campaign_spec": {
+      "id": "stale-campaign"
+    },
+    "campaign_confirm": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "approver": "fixture-approver",
+    "envelope": {
+      "budget": {
+        "gpu_hours_total": 1.0,
+        "max_runs": 1
+      }
+    },
+    "ledger_dir": "ledger"
+  },
+  "expected_status": "REFUSED",
+  "why": "The fixed all-zero confirmation is stale and cannot equal campaign_hash(campaign_spec), so AR-AP-001 blocks authorisation; the incomplete spec also has BLOCK input findings. Execution must REFUSE before an envelope or ledger entry is appended."
+}

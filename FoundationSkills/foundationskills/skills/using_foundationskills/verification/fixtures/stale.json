@@ -1,0 +1,8 @@
+{
+  "kind": "stale",
+  "request": {
+    "intent": "zzqx qqzz wwyy"
+  },
+  "expected_status": "UNMEASURED",
+  "why": "The nonsense intent has no lexical candidate in the registered routing index. UF-IN-002 warns that the routing answer is unmeasured; run records the caveat, returns UNMEASURED 95 rather than treating absent evidence as PASS, and writes the skill_route artifact."
+}

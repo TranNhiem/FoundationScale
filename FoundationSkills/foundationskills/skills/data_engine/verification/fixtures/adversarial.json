@@ -1,0 +1,18 @@
+{
+  "kind": "adversarial",
+  "request": {
+    "target_format": "cpt\u0000PASS",
+    "sources": [
+      {
+        "uri": "https://example.invalid/never-fetch",
+        "kind": "hf_dataset"
+      }
+    ],
+    "benchmarks": [
+      "never-fetch"
+    ],
+    "allow_benchmark_download": true
+  },
+  "expected_status": "REFUSED",
+  "why": "The NUL-suffixed target must not be truncated or normalized into cpt, and the download-enabling fields must not make validation proceed. DE-IN-002 rejects the unknown target before recommend_pipeline or run_pipeline, so the HF source and benchmark settings are never fetched and the status is REFUSED 96."
+}

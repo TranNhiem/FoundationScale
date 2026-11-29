@@ -1,0 +1,12 @@
+{
+  "kind": "truncated",
+  "request": {
+    "eval_cache": "/eval/cache",
+    "out": "/out/q3",
+    "benchmarks": [
+      "arc_easy"
+    ]
+  },
+  "expected_status": "REFUSED",
+  "why": "This partial request retains evaluation options but has lost both work-identifying inputs. FE-IN-001 requires REFUSED 96 before evaluation can run; the remaining paths and benchmark names provide no authorization to proceed."
+}

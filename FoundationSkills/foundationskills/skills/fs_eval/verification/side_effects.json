@@ -1,0 +1,5 @@
+{
+  "skill": "fs_eval",
+  "side_effects": "launches_jobs",
+  "why": "After FE-IN-001 passes, run() calls run_step(self, \"evaluation\", request, ctx), composing the evaluation skill that drives FoundationScale's evaluation harness; a valid request can therefore execute evaluation work, including GPU/job execution. fs_eval also writes a workflow_record, but filesystem writes are not the limiting side effect. Only requests refused by FE-IN-001 are safe for executable fixtures."
+}

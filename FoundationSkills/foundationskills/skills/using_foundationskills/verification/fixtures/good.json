@@ -1,0 +1,6 @@
+{
+  "kind": "good",
+  "request": {},
+  "expected_status": "PASS",
+  "why": "The input schema has no required properties. With no intent or have/want chain, neither UF-IN-001 nor UF-IN-002 can fire; run measures the registered skill list, returns the required skills, candidates, and chain payload keys, writes skill_route, and exits PASS 0."
+}

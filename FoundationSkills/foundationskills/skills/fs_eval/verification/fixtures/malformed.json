@@ -1,0 +1,11 @@
+{
+  "kind": "malformed",
+  "request": {
+    "checkpoint": [],
+    "run_manifest": false,
+    "benchmarks": "not-an-array",
+    "num_fewshot": "many"
+  },
+  "expected_status": "REFUSED",
+  "why": "The malformed checkpoint and run_manifest values are both falsy and cannot identify evaluation work. Execution must remain on input validation and end REFUSED, without invoking run_step or writing artifacts; the other malformed fields cannot turn this into a PASS."
+}

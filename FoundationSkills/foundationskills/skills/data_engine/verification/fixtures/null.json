@@ -1,0 +1,10 @@
+{
+  "kind": "null",
+  "request": {
+    "sources": null,
+    "pipeline": null,
+    "target_format": null
+  },
+  "expected_status": "REFUSED",
+  "why": "Explicit nulls do not supply sources, a self-sufficient pipeline, or a known target. They fire blocking DE-IN-001 and DE-IN-002 during check_inputs, yielding REFUSED 96 before recommendation, ingestion, downloads, or artifact creation."
+}

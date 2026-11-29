@@ -1,0 +1,8 @@
+{
+  "kind": "bad",
+  "request": {
+    "want": "no_such_type"
+  },
+  "expected_status": "REFUSED",
+  "why": "no_such_type is not produced by any registered skill. UF-IN-001 is a BLOCK input finding, so execution is REFUSED 96 before run can write an artifact."
+}

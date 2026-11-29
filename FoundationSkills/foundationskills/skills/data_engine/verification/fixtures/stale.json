@@ -1,0 +1,14 @@
+{
+  "kind": "stale",
+  "request": {
+    "target_format": "bogomips",
+    "sources": [
+      {
+        "uri": "__fs_verify_missing_stale__/corpus.jsonl",
+        "kind": "jsonl"
+      }
+    ]
+  },
+  "expected_status": "REFUSED",
+  "why": "The stale target name bogomips is not in FORMATS and must not be treated as a supported alias. Blocking DE-IN-002 fires during input validation (and the absent local file also fires DE-IN-003), so execution stops with REFUSED 96 before any pipeline side effect."
+}

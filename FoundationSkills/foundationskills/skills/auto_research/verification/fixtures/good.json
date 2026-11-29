@@ -1,0 +1,5 @@
+{
+  "kind": "good",
+  "not_applicable": "No PASS path is provably side-effect-free from the supplied, truncated implementation: successful campaign actions can write ledgers or reports, and live propose/submit/cancel paths can use network or job-launching connectors. No good PASS case is claimed; real execution is restricted to early REFUSED paths.",
+  "why": "Absence of a provably side-effect-free PASS execution must not be converted into a PASS fixture."
+}

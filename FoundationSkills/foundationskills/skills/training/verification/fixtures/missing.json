@@ -1,0 +1,6 @@
+{
+  "kind": "missing",
+  "request": {},
+  "expected_status": "REFUSED",
+  "why": "The required goal is absent. The empty goal fallback leaves the base model, objective, and hardware unspecified, firing TR-IN-001, TR-IN-002, and TR-IN-003. These BLOCK input findings produce REFUSED 96 rather than treating absence of evidence as PASS or entering the planner."
+}

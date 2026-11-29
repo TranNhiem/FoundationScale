@@ -1,0 +1,8 @@
+{
+  "kind": "truncated",
+  "request": {
+    "plan_draft": "request.json"
+  },
+  "expected_status": "REFUSED",
+  "why": "This request is truncated after the sole required field: it supplies neither probe_report nor any requested checks. check_inputs therefore reports PF-IN-001 and PF-IN-003; missing evidence and an unnamed check set cannot authorize PASS or reach artifact emission."
+}

@@ -1,0 +1,17 @@
+{
+  "kind": "stale",
+  "request": {
+    "findings": [
+      {
+        "rule_id": "RS-HO-999",
+        "severity": "WARN",
+        "message": "A stale handoff still cites a rule id that no registered skill declares."
+      }
+    ],
+    "source_skill": "legacy_skill",
+    "result_status": "RED",
+    "out": "stale_seal.json"
+  },
+  "expected_status": "RED",
+  "why": "RS-HO-999 is syntactically well formed but is not declared. Pattern validity does not make a stale id citable, so it is treated as undeclared under RS-HO-001 and produces RED 5 rather than being emitted under the stale id."
+}

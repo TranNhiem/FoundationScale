@@ -1,0 +1,5 @@
+{
+  "skill": "fs_plan",
+  "side_effects": "filesystem_only",
+  "why": "fs_plan reads goal, readiness, dataset, plan, and probe payloads with load_payload, composes planning/emission skills, and writes a workflow_record plus emitted launch specifications under artifact or output paths. It only computes and displays plan_hash values; it contains no launch, network, download, or deployment operation."
+}

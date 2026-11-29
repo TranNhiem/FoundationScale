@@ -1,0 +1,11 @@
+{
+  "kind": "adversarial",
+  "request": {
+    "artifacts": [
+      "request.json\u0000"
+    ],
+    "notes": "the embedded NUL must not be stripped to obtain a valid path"
+  },
+  "expected_status": "REFUSED",
+  "why": "The embedded NUL must not be normalized away to turn the value into request.json. The path read fails, check_inputs converts that failure into FH-IN-002, and the skill returns REFUSED 96 without writing anything."
+}

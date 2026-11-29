@@ -1,0 +1,38 @@
+{
+  "kind": "adversarial",
+  "request": {
+    "action": "check",
+    "campaign_spec": {
+      "id": "campaign\u0000PASS",
+      "objective": {
+        "metric": "val_accuracy\u0000PASS",
+        "direction": "max"
+      },
+      "base": {
+        "model": "../../base",
+        "fingerprint": "sha256:zzzz"
+      },
+      "budget": {
+        "gpu_hours_total": 0,
+        "max_runs": 0
+      },
+      "eval_policy": {
+        "fingerprint": "sha256:zzzz",
+        "metrics": [
+          "val_accuracy"
+        ]
+      },
+      "axes": {
+        "optim.lr; submit": {
+          "values": [
+            0,
+            1
+          ]
+        }
+      }
+    },
+    "ledger_dir": "ledger"
+  },
+  "expected_status": "REFUSED",
+  "why": "NUL-suffixed identifiers, malformed hashes, a path-shaped base model and an injection-shaped unsupported axis must not be normalised into a valid campaign. AR-IN-001 through AR-IN-005 block the spec, so check must REFUSE 96 before any launch, network or write path."
+}

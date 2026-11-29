@@ -1,0 +1,8 @@
+{
+  "kind": "malformed",
+  "request": {
+    "intent": 42
+  },
+  "expected_status": "REFUSED",
+  "why": "intent must be a string, not a number. The malformed request fails input-schema validation and must return REFUSED 96 without reaching run."
+}

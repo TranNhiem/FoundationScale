@@ -1,0 +1,8 @@
+{
+  "kind": "missing",
+  "request": {
+    "probe_report": "probe.json"
+  },
+  "expected_status": "REFUSED",
+  "why": "No goal is supplied, so FP-IN-001 is a blocking input finding. Execution stops with REFUSED 96 before any composed step or artifact write."
+}

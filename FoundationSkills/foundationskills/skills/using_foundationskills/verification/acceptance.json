@@ -1,0 +1,25 @@
+{
+  "skill": "using_foundationskills",
+  "version": "0.1.0",
+  "postconditions": [
+    {
+      "kind": "status_in",
+      "allowed": [
+        "PASS",
+        "UNMEASURED",
+        "REFUSED"
+      ]
+    },
+    {
+      "kind": "pass_requires_payload_keys",
+      "keys": [
+        "skills",
+        "candidates",
+        "chain"
+      ]
+    },
+    {
+      "kind": "pass_requires_artifacts"
+    }
+  ]
+}

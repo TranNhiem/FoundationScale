@@ -1,0 +1,11 @@
+{
+  "kind": "bad",
+  "request": {
+    "action": "plan",
+    "base": "missing/base-model",
+    "adapter": "missing/adapter",
+    "out": "unused/merged-output"
+  },
+  "expected_status": "REFUSED",
+  "why": "The named base and adapter do not exist in the fresh workdir. merge_probes reports input gaps during validation, so ME-IN-001 requires REFUSED 96; emit_merge is never reached and no launch spec is written."
+}

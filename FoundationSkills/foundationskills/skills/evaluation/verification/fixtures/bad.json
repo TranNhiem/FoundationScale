@@ -1,0 +1,11 @@
+{
+  "kind": "bad",
+  "request": {
+    "out": "eval_report.json",
+    "benchmarks": [
+      "mmlu"
+    ]
+  },
+  "expected_status": "REFUSED",
+  "why": "Benchmark mode without eval_cache is rejected by EV-IN-003 before the harness version probe, policy loading, checkpoint resolution, or any runner invocation. The refusal exits 96 and writes no report."
+}

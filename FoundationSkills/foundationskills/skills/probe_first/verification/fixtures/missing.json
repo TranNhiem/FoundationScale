@@ -1,0 +1,15 @@
+{
+  "kind": "missing",
+  "request": {
+    "plan_draft": "request.json",
+    "checks": [
+      {
+        "stage": "sft",
+        "backend": "fsdp"
+      }
+    ],
+    "out": "artifacts"
+  },
+  "expected_status": "REFUSED",
+  "why": "probe_report is absent, which is the explicit probe-was-skipped case. The self-referential plan and requested check are readable, isolating PF-IN-001: REFUSED 96 must name the missing probe input and write nothing."
+}

@@ -1,0 +1,41 @@
+{
+  "skill": "fs_goal",
+  "version": "0.1.0",
+  "postconditions": [
+    {
+      "kind": "status_in",
+      "allowed": [
+        "PASS",
+        "RED",
+        "UNMEASURED",
+        "REFUSED"
+      ]
+    },
+    {
+      "kind": "pass_requires_payload_keys",
+      "keys": [
+        "phase",
+        "goal_spec",
+        "goal_spec_valid",
+        "goal_spec_error",
+        "missing_facts",
+        "questions"
+      ]
+    },
+    {
+      "kind": "pass_requires_artifacts"
+    },
+    {
+      "kind": "refused_writes_nothing"
+    },
+    {
+      "kind": "payload_echoes_request",
+      "pairs": [
+        [
+          "goal_spec.objective",
+          "answers.objective"
+        ]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "kind": "missing",
+  "request": {
+    "action": "check",
+    "ledger_dir": "ledger"
+  },
+  "expected_status": "REFUSED",
+  "why": "Omitting campaign_spec leaves an empty spec. Required objective, base, budget, eval-policy and seed-plan fields are absent, producing AR-IN-001 through AR-IN-004 and AR-IN-007 BLOCK findings and therefore REFUSED 96, not an unexecuted PASS."
+}

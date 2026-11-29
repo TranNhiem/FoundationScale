@@ -31,6 +31,9 @@ class Fixture:
     expected_status: str | None
     not_applicable: str | None
     why: str
+    workdir_files: dict | None = (
+        None  # relative path -> JSON object or text, seeded into the fresh workdir
+    )
 
 
 def load_fixtures(directory: str | Path) -> list[Fixture]:
@@ -56,6 +59,18 @@ def load_fixtures(directory: str | Path) -> list[Fixture]:
         request = data.get("request")
         if request is not None and not isinstance(request, dict):
             raise ValueError(f"{path}: request must be an object")
+        workdir_files = data.get("workdir_files")
+        if workdir_files is not None:
+            if not isinstance(workdir_files, dict):
+                raise ValueError(
+                    f"{path}: workdir_files must be an object of relative path -> content"
+                )
+            for rel in workdir_files:
+                parts = Path(rel).parts
+                if not rel or Path(rel).is_absolute() or ".." in parts or rel == "request.json":
+                    raise ValueError(
+                        f"{path}: workdir_files path {rel!r} must stay inside the workdir"
+                    )
         fixtures.append(
             Fixture(
                 name=path.stem,
@@ -64,6 +79,7 @@ def load_fixtures(directory: str | Path) -> list[Fixture]:
                 expected_status=expected,
                 not_applicable=not_applicable,
                 why=data.get("why") or "",
+                workdir_files=workdir_files,
             )
         )
     return sorted(fixtures, key=lambda fixture: fixture.name)

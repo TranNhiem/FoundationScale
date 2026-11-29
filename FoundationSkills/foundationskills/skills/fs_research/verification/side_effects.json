@@ -1,0 +1,5 @@
+{
+  "skill": "fs_research",
+  "side_effects": "filesystem_only",
+  "why": "fs_research composes the local measured_or_unmeasured skill, reads its claim_set artifact, and writes research_findings with write_artifact under request['record_dir'] or ctx.artifacts_dir. The code contains no network, download, job-launch, or deployment operation and explicitly touches no cluster resource."
+}

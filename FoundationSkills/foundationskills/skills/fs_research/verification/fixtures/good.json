@@ -1,0 +1,19 @@
+{
+  "kind": "good",
+  "request": {
+    "goal_spec": "goals/measure_loss.goal.json",
+    "record_dir": "out/research",
+    "claims": [
+      {
+        "id": "c1",
+        "claim": "the validation loss is 1.8",
+        "asserted_status": "PASS",
+        "evidence": "request.json#claims.0.validation_loss",
+        "measured": true,
+        "validation_loss": 1.8
+      }
+    ]
+  },
+  "expected_status": "PASS",
+  "why": "The claim has a measured flag and a resolvable `<path>#<field>` pointer to the numeric value `claims.0.validation_loss` in the fresh workdir's request.json. The composed checker can therefore pass, no corrected claim is UNMEASURED, and fs_research returns PASS with a research_findings artifact whose verdict is PASS."
+}

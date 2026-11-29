@@ -1,0 +1,9 @@
+{
+  "kind": "stale",
+  "request": {
+    "action": "verify",
+    "spec": "stale/fs_launch_spec.compress.json"
+  },
+  "expected_status": "REFUSED",
+  "why": "The stale spec reference does not exist in the fresh run workdir. _spec treats the unreadable file as no spec, and CP-IN-005 requires REFUSED 96 before judge_results or compression_report writing can be reached."
+}

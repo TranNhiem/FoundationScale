@@ -1,0 +1,10 @@
+{
+  "kind": "null",
+  "request": {
+    "findings": null,
+    "source_skill": "example_skill",
+    "result_status": "REFUSED"
+  },
+  "expected_status": "REFUSED",
+  "why": "JSON null becomes None, which is not a list of findings. check_inputs therefore fires RS-IN-001 and returns REFUSED 96 without reaching the artifact-writing path."
+}

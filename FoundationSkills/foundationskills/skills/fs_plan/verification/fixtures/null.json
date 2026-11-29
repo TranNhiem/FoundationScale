@@ -1,0 +1,9 @@
+{
+  "kind": "null",
+  "request": {
+    "goal": null,
+    "probe_report": null
+  },
+  "expected_status": "REFUSED",
+  "why": "Null supplies neither a goal nor a probe_report. The request is rejected during input validation, with FP-IN-001 and FP-IN-002 applicable when check_inputs runs; status is REFUSED 96 and nothing is written."
+}

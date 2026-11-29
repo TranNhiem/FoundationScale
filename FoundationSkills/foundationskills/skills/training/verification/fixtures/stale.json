@@ -1,0 +1,24 @@
+{
+  "kind": "stale",
+  "request": {
+    "goal": {
+      "base_model": {
+        "name_or_path": "some-model"
+      },
+      "objective": "domain reasoning assistant",
+      "hardware": {
+        "gpu": "H100",
+        "gpus_per_node": 8,
+        "nodes": 1
+      }
+    },
+    "readiness": {
+      "verdict": "RED",
+      "dataset_id": "stale-dataset-snapshot",
+      "stats": {},
+      "checks": []
+    }
+  },
+  "expected_status": "REFUSED",
+  "why": "The supplied readiness report still has verdict RED, so it cannot authorize planning against subsequently assumed-ready data. TR-IN-004 is a BLOCK input rule and requires REFUSED 96, directing the operator to fix the data first; execution stops before run() and writes no plan."
+}

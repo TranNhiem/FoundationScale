@@ -1,0 +1,8 @@
+{
+  "kind": "null",
+  "request": {
+    "goal": null
+  },
+  "expected_status": "REFUSED",
+  "why": "A null goal is handled by check_inputs as an empty goal, not as a valid specification. Missing base model, objective, and hardware fire TR-IN-001 through TR-IN-003, so the exit contract is REFUSED 96 and no planning or side-effecting probe occurs."
+}

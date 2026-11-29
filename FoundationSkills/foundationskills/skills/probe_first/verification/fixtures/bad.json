@@ -1,0 +1,16 @@
+{
+  "kind": "bad",
+  "request": {
+    "plan_draft": "request.json",
+    "probe_report": "request.json",
+    "checks": [
+      {
+        "stage": "sft",
+        "backend": "fsdp"
+      }
+    ],
+    "out": "artifacts"
+  },
+  "expected_status": "REFUSED",
+  "why": "request.json is readable JSON but has no top-level available field, so it is not a measured probe JSON. With a valid requested check, check_inputs reports PF-IN-001 and the exit contract requires REFUSED 96 before run can write a probe_report."
+}

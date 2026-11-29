@@ -1,0 +1,5 @@
+{
+  "skill": "auto_research",
+  "side_effects": "launches_jobs",
+  "why": "The default connectors include subprocess.run, fs_launch, fabric probing, trial submission, GPU-hour accounting and job cancellation; submit can launch training jobs and cancel can reach Slurm. Successful ledger and close actions also write state or reports. All applicable fixtures therefore stop at input-validation REFUSED paths, and acceptance includes refused_writes_nothing."
+}

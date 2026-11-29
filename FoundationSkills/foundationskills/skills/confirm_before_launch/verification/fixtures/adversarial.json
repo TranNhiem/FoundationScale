@@ -1,0 +1,11 @@
+{
+  "kind": "adversarial",
+  "request": {
+    "launch_spec": "request.json",
+    "user_plan_hash": "0000000000000000\u0000PASS",
+    "artifact_id": "../escape",
+    "out": "../outside"
+  },
+  "expected_status": "REFUSED",
+  "why": "The NUL-suffixed token must be compared verbatim and must never be truncated or normalized into an accepted confirmation. The mismatch triggers CB-IN-002 before run, leaving the traversal-style artifact_id and out values unused; REFUSED 96 must write no record inside or outside the artifacts directory."
+}

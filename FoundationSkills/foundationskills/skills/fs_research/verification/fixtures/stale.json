@@ -1,0 +1,18 @@
+{
+  "kind": "stale",
+  "request": {
+    "goal_spec": "goals/measure_loss.goal.json",
+    "record_dir": "out/research",
+    "claims": [
+      {
+        "id": "stale-1",
+        "claim": "the validation loss is still improving",
+        "asserted_status": "PASS",
+        "evidence": "stale evidence copied from an earlier run; nothing measured this claim for the current run",
+        "measured": false
+      }
+    ]
+  },
+  "expected_status": "UNMEASURED",
+  "why": "Stale narrative evidence is not a current measurement. The corrected claim remains unmeasured, so FR-HO-001 requires UNMEASURED 95 rather than PASS. The skill writes research_findings with verdict UNMEASURED to the explicit record_dir, not to the run artifacts directory."
+}

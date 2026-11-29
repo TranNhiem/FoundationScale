@@ -1,0 +1,9 @@
+{
+  "kind": "missing",
+  "request": {
+    "action": "plan",
+    "format": "rtn"
+  },
+  "expected_status": "REFUSED",
+  "why": "The required pre-registered budget_ppl_ratio is absent. Plan budget validation fires CP-IN-004 before required-path checks or preflight, requiring REFUSED 96 and no artifact writes."
+}

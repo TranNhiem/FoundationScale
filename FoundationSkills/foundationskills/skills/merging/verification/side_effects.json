@@ -1,0 +1,5 @@
+{
+  "skill": "merging",
+  "side_effects": "launches_jobs",
+  "why": "A successful plan probes local models and the toolchain and writes an fs_launch_spec. A successful verify can launch parity.py as a local, potentially GPU-heavy model-measurement subprocess and writes a checkpoint artifact. The merge job itself is only planned, never submitted by this skill, but execution is not limited to passive filesystem effects; all executable fixtures therefore stay on early-refusal paths."
+}

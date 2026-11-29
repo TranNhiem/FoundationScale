@@ -1,0 +1,16 @@
+{
+  "kind": "malformed",
+  "request": {
+    "plan_draft": "request.json",
+    "probe_report": 17,
+    "checks": [
+      {
+        "stage": "sft",
+        "backend": "fsdp"
+      }
+    ],
+    "out": "artifacts"
+  },
+  "expected_status": "REFUSED",
+  "why": "probe_report must be a nonempty string path, not an integer. This violates input_schema and must be refused during input validation; even without schema enforcement, the unusable probe path is PF-IN-001 material and cannot reach run or write an artifact."
+}

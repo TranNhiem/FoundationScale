@@ -1,0 +1,14 @@
+{
+  "kind": "malformed",
+  "request": {
+    "out": "eval_report.json",
+    "heldout": {
+      "data": 17,
+      "max_length": "sixteen-thousand",
+      "abs_epsilon": 0.1,
+      "heldout_script": "/__fs_verification_missing__/eval_heldout_loss.py"
+    }
+  },
+  "expected_status": "REFUSED",
+  "why": "The held-out data and max_length values have malformed types. Schema/input validation refuses before execution; the skill's own checks likewise classify invalid max_length as EV-IN-005 and missing or non-string data as EV-IN-006. No held-out script can run."
+}

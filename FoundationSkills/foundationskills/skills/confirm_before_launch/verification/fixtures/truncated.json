@@ -1,0 +1,9 @@
+{
+  "kind": "truncated",
+  "request": {
+    "launch_spec": "request.json",
+    "user_plan_hash": "abc123"
+  },
+  "expected_status": "REFUSED",
+  "why": "A shortened confirmation token is still a non-empty supplied value, but it does not equal the recomputed plan hash. It must not be padded, completed, or otherwise auto-filled; CB-IN-002 requires REFUSED 96 and no artifact write."
+}

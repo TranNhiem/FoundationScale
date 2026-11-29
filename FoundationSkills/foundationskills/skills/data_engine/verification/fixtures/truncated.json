@@ -1,0 +1,13 @@
+{
+  "kind": "truncated",
+  "request": {
+    "sources": [
+      {
+        "uri": "__fs_verify_missing_truncated__/corpus.jsonl",
+        "kind": "jsonl"
+      }
+    ]
+  },
+  "expected_status": "REFUSED",
+  "why": "This truncated request retains a source but omits target_format and pipeline, so the effective target is None and blocking DE-IN-002 fires. The nonexistent local source also fires DE-IN-003; validation returns REFUSED 96 before data access beyond Path.exists or any pipeline execution."
+}

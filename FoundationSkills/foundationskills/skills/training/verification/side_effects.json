@@ -1,0 +1,5 @@
+{
+  "skill": "training",
+  "side_effects": "launches_jobs",
+  "why": "A successful run writes a training_plan artifact and probes the installed FoundationScale. More importantly, an agentic goal without a stored measured probe invokes probe_agentic in the declared runtime; the source explicitly notes that this can start an enroot container. That reachable execution path is classified as launches_jobs even though the skill only plans and does not itself submit training. Consequently, every applicable fixture stops at early input refusal and none reaches run() or the agentic probe."
+}

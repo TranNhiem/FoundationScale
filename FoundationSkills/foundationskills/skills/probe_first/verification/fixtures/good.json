@@ -1,0 +1,4 @@
+{
+  "kind": "good",
+  "not_applicable": "The skill has a PASS path, but this harness cannot portably stage it: PASS requires both a readable plan draft and a separate measured probe JSON containing available=true, while verify_run stages only request.json. A self-referential request cannot also be that probe because the additional available capability fields violate input_schema additionalProperties=false. Inventing repository- or machine-specific input paths would not prove a portable PASS path."
+}

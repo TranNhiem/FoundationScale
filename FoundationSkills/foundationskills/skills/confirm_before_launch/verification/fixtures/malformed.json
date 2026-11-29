@@ -1,0 +1,11 @@
+{
+  "kind": "malformed",
+  "request": {
+    "launch_spec": [
+      "request.json"
+    ],
+    "user_plan_hash": "0000000000000000"
+  },
+  "expected_status": "REFUSED",
+  "why": "input_schema requires launch_spec to be a string path, not an array. Request validation must refuse the malformed request before hashing or sealing anything, yielding REFUSED 96 with no confirmation record."
+}

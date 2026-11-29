@@ -1,0 +1,9 @@
+{
+  "kind": "null",
+  "request": {
+    "answers": null,
+    "confirmed": true
+  },
+  "expected_status": "REFUSED",
+  "why": "A null answers value is not an answers object and supplies no facts to grill. FG-IN-001 requires REFUSED 96 and no writes; confirmation cannot substitute for the missing input."
+}

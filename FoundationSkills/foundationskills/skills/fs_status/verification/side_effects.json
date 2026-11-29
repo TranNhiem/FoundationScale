@@ -1,0 +1,5 @@
+{
+  "skill": "fs_status",
+  "side_effects": "filesystem_only",
+  "why": "explains a supplied status record and writes one status_explanation artifact"
+}

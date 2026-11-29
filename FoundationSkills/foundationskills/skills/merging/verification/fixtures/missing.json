@@ -1,0 +1,6 @@
+{
+  "kind": "missing",
+  "request": {},
+  "expected_status": "REFUSED",
+  "why": "The default action is plan and base, adapter, and out are all missing. check_inputs returns ME-IN-001 before any probe, artifact write, spec emission, or subprocess launch, producing REFUSED 96."
+}

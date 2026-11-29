@@ -1,0 +1,4 @@
+{
+  "kind": "good",
+  "not_applicable": "No provably side-effect-free PASS path exists in a fresh empty verification workdir. Plan PASS requires real model and adapter probes and writes an fs_launch_spec; verify PASS requires merge results, launches parity.py for numeric model measurement, and writes a checkpoint artifact. The executable cases are consequently restricted to early validation and refusal."
+}

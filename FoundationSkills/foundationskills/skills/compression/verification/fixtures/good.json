@@ -1,0 +1,5 @@
+{
+  "kind": "good",
+  "not_applicable": "No self-contained, provably side-effect-free PASS fixture exists. check and plan PASS require executing the real preflight probe, plan additionally writes a launch spec, and verify PASS requires on-disk plan and measured worker-results files that this request-only fixture format cannot create.",
+  "why": "Absence of executable positive evidence must not be represented as PASS; all applicable cases below stop during input validation."
+}

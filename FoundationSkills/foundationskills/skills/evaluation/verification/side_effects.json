@@ -1,0 +1,5 @@
+{
+  "skill": "evaluation",
+  "side_effects": "launches_jobs",
+  "why": "EvalSkill can invoke SubprocessLmEvalRunner for pinned lm-eval benchmarks and VlmHeldoutRunner for eval_heldout_loss.py. These launch local subprocess/GPU evaluation jobs even when datasets and models are used offline, so the skill is not filesystem-only."
+}

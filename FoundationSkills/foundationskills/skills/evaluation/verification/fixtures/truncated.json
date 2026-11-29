@@ -1,0 +1,10 @@
+{
+  "kind": "truncated",
+  "request": {
+    "out": "eval_report.json",
+    "suite": "speech-longform",
+    "manifest": "/__fs_verification_missing__/truncated-manifest.json"
+  },
+  "expected_status": "REFUSED",
+  "why": "The truncated speech-longform request has a nonexistent manifest and omits both prediction files. check_inputs returns EV-IN-009 findings for all three inputs before suite scoring, so no runner is reached and no report is written."
+}

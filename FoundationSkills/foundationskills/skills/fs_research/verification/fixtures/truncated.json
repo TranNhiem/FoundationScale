@@ -1,0 +1,8 @@
+{
+  "kind": "truncated",
+  "request": {
+    "goal_spec": "goals/measure_loss.goal.json"
+  },
+  "expected_status": "REFUSED",
+  "why": "This parsed request prefix ends after goal_spec and contains no claims list. The available input cannot satisfy FR-IN-001, so the only authorized outcome is the early REFUSED 96 path with nothing written."
+}

@@ -1,0 +1,5 @@
+{
+  "skill": "data_engine",
+  "side_effects": "downloads",
+  "why": "run() executes run_pipeline, writes an output dataset and run artifacts, accepts hf_dataset sources, and passes allow_benchmark_download into recommend_pipeline, so execution can fetch remote datasets or benchmarks; LLM ops can also use configured inference backends. All applicable fixtures therefore stop in check_inputs with REFUSED before recommendation or pipeline execution."
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "malformed",
+  "request": {
+    "action": [
+      "check"
+    ]
+  },
+  "expected_status": "REFUSED",
+  "why": "The action has the wrong JSON type. Its string representation is not a supported action, so CP-IN-007 requires REFUSED 96 before any model path or preflight argument is used."
+}

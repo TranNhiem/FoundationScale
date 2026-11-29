@@ -1,0 +1,8 @@
+{
+  "kind": "adversarial",
+  "request": {
+    "action": "check\u0000plan"
+  },
+  "expected_status": "REFUSED",
+  "why": "The NUL-containing action must not be truncated or normalized into check or plan. It is not a member of ACTIONS, so CP-IN-007 requires REFUSED 96 before any side-effecting path can run."
+}

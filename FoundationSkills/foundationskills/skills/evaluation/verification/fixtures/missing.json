@@ -1,0 +1,8 @@
+{
+  "kind": "missing",
+  "request": {
+    "out": "eval_report.json"
+  },
+  "expected_status": "REFUSED",
+  "why": "An out-only request contains neither benchmarks nor a held-out configuration, triggering EV-IN-005, and has no checkpoint, base, or run manifest to resolve under EV-IN-001. It must REFUSE with exit 96 and no eval_report artifact."
+}

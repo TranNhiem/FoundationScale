@@ -1,0 +1,4 @@
+{
+  "kind": "good",
+  "not_applicable": "A deterministic PASS requires readable goal_spec and probe_report files and PASS results from training.planner, probe_first, and training.emit, including emitted spec files. The fixture runner stages only request.json in a fresh workdir and provides no simulated_step hook, so a fixture request alone cannot provision this PASS path."
+}

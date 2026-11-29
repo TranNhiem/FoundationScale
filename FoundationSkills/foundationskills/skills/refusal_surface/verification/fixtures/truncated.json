@@ -1,0 +1,15 @@
+{
+  "kind": "truncated",
+  "request": {
+    "findings": [
+      {
+        "rule_id": "RS-IN-001",
+        "severity": "BLOCK"
+      }
+    ],
+    "source_skill": "example_skill",
+    "result_status": "REFUSED"
+  },
+  "expected_status": "REFUSED",
+  "why": "The truncated finding has no message. RS-IN-001 rejects an entry that is not a usable finding during input validation, so execution refuses with exit 96 before run() can seal an artifact."
+}

@@ -1,0 +1,5 @@
+{
+  "skill": "vla",
+  "side_effects": "launches_jobs",
+  "why": "Reclassified by audit 2026-11-29: the skill code calls subprocess / launch functions (compression: skill.py, preflight.py, serve_bench.py; vla: skill.py). plan only renders a launch spec and writes it through write_artifact; verify reads the named JSON report and writes a vla_verdict artifact. No subprocess, network access, download, deployment, or job submission is executed; the fskills launch command in the payload is only a next-step string."
+}

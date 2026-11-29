@@ -1,0 +1,8 @@
+{
+  "kind": "truncated",
+  "request": {
+    "sources": []
+  },
+  "expected_status": "REFUSED",
+  "why": "A truncated request containing only an empty sources array still supplies no data source and no pipeline. check_inputs must stop at FD-IN-001 with REFUSED 96 before any download-capable path."
+}

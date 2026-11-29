@@ -1,0 +1,8 @@
+{
+  "kind": "missing",
+  "request": {
+    "launch_spec": "request.json"
+  },
+  "expected_status": "REFUSED",
+  "why": "The launch_spec is readable, but user_plan_hash is absent. CB-IN-001 expressly covers an absent or empty hash and requires REFUSED 96 because this gate never auto-fills confirmation; no confirmation_record may be written."
+}

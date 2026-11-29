@@ -1,0 +1,13 @@
+{
+  "kind": "malformed",
+  "request": {
+    "target_format": [
+      "cpt"
+    ],
+    "sources": [
+      null
+    ]
+  },
+  "expected_status": "REFUSED",
+  "why": "A target_format array and a null source entry are malformed field values, but both are handled without an exception: the non-string target fires blocking DE-IN-002, while the null entry has no local kind or URI to probe. The result is early REFUSED 96 with no pipeline or artifact writes."
+}

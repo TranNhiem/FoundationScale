@@ -1,0 +1,6 @@
+{
+  "kind": "missing",
+  "request": {},
+  "expected_status": "REFUSED",
+  "why": "The canonical missing-input case has neither sources nor an explicit pipeline. FD-IN-001 requires REFUSED 96 naming the missing input, without invoking data_engine or writing a workflow_record."
+}

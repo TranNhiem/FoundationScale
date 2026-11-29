@@ -1,0 +1,11 @@
+{
+  "kind": "null",
+  "request": {
+    "checkpoint": null,
+    "run_manifest": null,
+    "eval_cache": null,
+    "out": null
+  },
+  "expected_status": "REFUSED",
+  "why": "Explicit nulls supply neither checkpoint nor run_manifest and are treated as absent by check_inputs. FE-IN-001 requires REFUSED 96, with no evaluation execution and no writes."
+}

@@ -219,3 +219,44 @@ def test_withdrawing_the_evidence_flips_the_verdict() -> None:
         and not withdrawn.authorizes()
         or withdrawn.skill_status != "PASS"
     )
+
+
+def test_workdir_files_seed_the_fresh_workdir_and_cannot_escape(tmp_path) -> None:
+    import json as _json
+
+    import pytest as _pytest
+    from foundationskills.verification.fixtures import load_fixtures
+
+    fx_dir = tmp_path / "fixtures"
+    fx_dir.mkdir()
+    (fx_dir / "good.json").write_text(
+        _json.dumps(
+            {
+                "kind": "good",
+                "request": {},
+                "expected_status": "PASS",
+                "why": "x",
+                "workdir_files": {"../escape.json": {"a": 1}},
+            }
+        )
+    )
+    with _pytest.raises(ValueError, match="inside the workdir"):
+        load_fixtures(fx_dir)
+
+
+def test_side_effecting_skill_fixtures_are_refused_unless_audited(tmp_path) -> None:
+    import json as _json
+
+    from foundationskills.verification.runner import main as verify_main
+
+    for kind, audited, expect in (("launches_jobs", None, 96), ("downloads", None, 96)):
+        d = tmp_path / kind / "verification"
+        (d / "fixtures").mkdir(parents=True)
+        payload = {"skill": "fs_status", "side_effects": kind}
+        if audited:
+            payload["audited_safe_fixtures"] = audited
+        (d / "side_effects.json").write_text(_json.dumps(payload))
+        assert verify_main(["fs_status", "--skill-dir", str(tmp_path / kind)]) == expect
+    undeclared = tmp_path / "undeclared" / "verification" / "fixtures"
+    undeclared.mkdir(parents=True)
+    assert verify_main(["fs_status", "--skill-dir", str(tmp_path / "undeclared")]) == 96

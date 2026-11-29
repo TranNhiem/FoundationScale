@@ -1,0 +1,18 @@
+{
+  "kind": "malformed",
+  "request": {
+    "goal": {
+      "base_model": {
+        "name_or_path": "   "
+      },
+      "objective": [],
+      "hardware": {
+        "gpu": "H100",
+        "gpus_per_node": 8,
+        "nodes": 1
+      }
+    }
+  },
+  "expected_status": "REFUSED",
+  "why": "The whitespace-only model name is empty after normalization and the objective has the wrong JSON type and no textual content. These malformed fields safely fire TR-IN-001 and TR-IN-002 during early validation, yielding REFUSED 96 without reaching run() or writing an artifact."
+}

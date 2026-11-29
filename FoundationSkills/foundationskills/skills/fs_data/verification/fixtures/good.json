@@ -1,0 +1,4 @@
+{
+  "kind": "good",
+  "not_applicable": "No provably side-effect-free executed PASS path exists: PASS requires run_step to compose data_engine against real sources or a pipeline, which can download data, and then writes a workflow_record. A simulated data_engine PASS would not be a real skill execution."
+}

@@ -1,0 +1,9 @@
+{
+  "kind": "malformed",
+  "request": {
+    "action": "verify",
+    "spec": 17
+  },
+  "expected_status": "REFUSED",
+  "why": "The spec has the wrong type and cannot identify a readable serving spec. Conversion yields a nonexistent relative path, after which the absent endpoint triggers DP-IN-004 before network access; the required status is REFUSED 96."
+}

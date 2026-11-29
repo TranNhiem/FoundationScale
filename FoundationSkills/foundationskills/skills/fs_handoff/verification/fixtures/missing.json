@@ -1,0 +1,6 @@
+{
+  "kind": "missing",
+  "request": {},
+  "expected_status": "REFUSED",
+  "why": "No artifacts list is supplied. FH-IN-001 requires REFUSED 96 naming the missing input, and execution must stop before writing a handoff."
+}

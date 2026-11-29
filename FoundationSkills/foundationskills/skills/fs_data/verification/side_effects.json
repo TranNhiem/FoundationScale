@@ -1,0 +1,5 @@
+{
+  "skill": "fs_data",
+  "side_effects": "downloads",
+  "why": "fs_data delegates caller-supplied raw data sources and pipelines to data_engine to produce a dataset and readiness artifacts; acquiring raw data refs can download remote content, and successful non-refused runs also write data/workflow artifacts. There is no provably side-effect-free PASS path, so executable fixtures must stop at fs_data input validation before run_step invokes data_engine."
+}

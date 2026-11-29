@@ -1,0 +1,10 @@
+{
+  "kind": "stale",
+  "request": {
+    "out": "eval_report.json",
+    "checkpoint": "/__fs_verification_missing__/stale-checkpoint",
+    "base": "/__fs_verification_missing__/stale-base"
+  },
+  "expected_status": "REFUSED",
+  "why": "The stale checkpoint location is not a directory, so resolution refuses through EV-IN-001; the request also supplies neither a benchmark nor a held-out hit under EV-IN-005. Input validation finishes before any evaluation job or report write."
+}

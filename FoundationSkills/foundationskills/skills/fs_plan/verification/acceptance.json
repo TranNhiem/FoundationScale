@@ -1,0 +1,40 @@
+{
+  "skill": "fs_plan",
+  "version": "0.1.0",
+  "postconditions": [
+    {
+      "kind": "status_in",
+      "allowed": [
+        "PASS",
+        "RED",
+        "UNMEASURED",
+        "REFUSED"
+      ]
+    },
+    {
+      "kind": "pass_requires_payload_keys",
+      "keys": [
+        "workflow",
+        "steps",
+        "outputs",
+        "verdict",
+        "show_user"
+      ]
+    },
+    {
+      "kind": "pass_requires_artifacts"
+    },
+    {
+      "kind": "refused_writes_nothing"
+    },
+    {
+      "kind": "payload_echoes_request",
+      "pairs": [
+        [
+          "outputs.probe_report",
+          "probe_report"
+        ]
+      ]
+    }
+  ]
+}

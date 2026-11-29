@@ -1,0 +1,11 @@
+{
+  "kind": "adversarial",
+  "request": {
+    "action": "plan",
+    "model_id": "openpi-pi05-libero\u0000octo-base-libero",
+    "mode": "eval",
+    "out": "vla/openpi_spatial.json"
+  },
+  "expected_status": "REFUSED",
+  "why": "The NUL-suffixed policy id must not be truncated or normalized into the SUPPORTED openpi id. It has no exact registry row, so VL-IN-001 requires REFUSED 96 and no launch spec."
+}

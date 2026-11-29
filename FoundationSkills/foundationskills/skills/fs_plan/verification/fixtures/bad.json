@@ -1,0 +1,8 @@
+{
+  "kind": "bad",
+  "request": {
+    "goal": "goal_spec.json"
+  },
+  "expected_status": "REFUSED",
+  "why": "The request omits probe_report. check_inputs fires FP-IN-002 before load_payload can touch the nonexistent goal file, so the exit contract is REFUSED 96 and no workflow_record is written."
+}

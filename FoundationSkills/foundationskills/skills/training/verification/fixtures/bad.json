@@ -1,0 +1,18 @@
+{
+  "kind": "bad",
+  "request": {
+    "goal": {
+      "base_model": {
+        "name_or_path": ""
+      },
+      "objective": "domain reasoning assistant",
+      "hardware": {
+        "gpu": "H100",
+        "gpus_per_node": 8,
+        "nodes": 1
+      }
+    }
+  },
+  "expected_status": "REFUSED",
+  "why": "An empty goal.base_model.name_or_path fires BLOCK input rule TR-IN-001. BaseSkill input validation therefore returns REFUSED with exit code 96 before planning, capability probing in run(), artifact writing, or any agentic runtime probe."
+}

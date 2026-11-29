@@ -1,0 +1,14 @@
+{
+  "kind": "bad",
+  "request": {
+    "target_format": "cpt",
+    "sources": [
+      {
+        "uri": "__fs_verify_missing_bad__/corpus.jsonl",
+        "kind": "jsonl"
+      }
+    ]
+  },
+  "expected_status": "REFUSED",
+  "why": "The fresh verification workdir contains no such corpus. The local jsonl source therefore fires blocking DE-IN-003 before recommendation or run_pipeline; BaseSkill input refusal is REFUSED with exit code 96, and no artifacts are written."
+}

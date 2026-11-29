@@ -1,0 +1,9 @@
+{
+  "kind": "malformed",
+  "request": {
+    "record_dir": "out/research",
+    "claims": "c1: the loss fell"
+  },
+  "expected_status": "REFUSED",
+  "why": "claims is a string rather than a list. check_inputs must not coerce it into a valid claim set; FR-IN-001 requires REFUSED 96 before the composed step or record_dir can be used."
+}

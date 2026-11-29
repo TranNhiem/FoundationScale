@@ -1,0 +1,4 @@
+{
+  "kind": "stale",
+  "not_applicable": "A meaningful stale case requires a readable, previously measured probe plus a plan draft claiming a now-unmeasured check as available or PASS. Those are two staged JSON inputs, but verify_run creates only request.json; a self-referential request cannot carry the probe's available field without violating input_schema. Using another nonexistent or non-probe path would merely duplicate the missing or bad cases rather than test staleness."
+}

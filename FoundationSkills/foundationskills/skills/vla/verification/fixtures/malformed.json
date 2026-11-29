@@ -1,0 +1,13 @@
+{
+  "kind": "malformed",
+  "request": {
+    "action": "plan",
+    "model_id": {
+      "id": "openpi-pi05-libero"
+    },
+    "mode": "eval",
+    "out": "vla/openpi_spatial.json"
+  },
+  "expected_status": "REFUSED",
+  "why": "A structured object is not a valid registry policy id. Its string representation cannot match a VLA registry row, so the request is refused under VL-IN-001 rather than being normalized into the SUPPORTED policy."
+}

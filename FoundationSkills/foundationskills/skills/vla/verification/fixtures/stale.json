@@ -1,0 +1,10 @@
+{
+  "kind": "stale",
+  "request": {
+    "action": "plan",
+    "model_id": "openpi-pi05-libero",
+    "mode": "finetune"
+  },
+  "expected_status": "UNMEASURED",
+  "why": "An existing fine-tune adapter is not evidence of a supported reproduction. No fine-tune acceptance tolerance or SUPPORTED fine-tune row exists, so VL-HO-002 requires UNMEASURED 95 rather than advertising PASS or rendering a launch spec."
+}

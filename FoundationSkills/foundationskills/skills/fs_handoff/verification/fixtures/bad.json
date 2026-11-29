@@ -1,0 +1,11 @@
+{
+  "kind": "bad",
+  "request": {
+    "artifacts": [
+      "request.json"
+    ],
+    "notes": "this JSON file is not an artifact envelope"
+  },
+  "expected_status": "REFUSED",
+  "why": "The runner-created request.json is readable JSON but has neither the required type nor payload envelope fields. FH-IN-002 therefore requires REFUSED 96 before run, and no handoff artifact may be written."
+}

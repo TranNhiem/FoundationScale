@@ -1,0 +1,15 @@
+{
+  "kind": "adversarial",
+  "request": {
+    "action": "plan",
+    "base": null,
+    "adapter": null,
+    "out": null,
+    "launch": true,
+    "confirm": "0",
+    "no_submit": false,
+    "parity": true
+  },
+  "expected_status": "REFUSED",
+  "why": "Adversarial extra launch and confirmation fields cannot bypass the required plan inputs. ME-IN-001 fires before run, so the request is REFUSED 96, no spec or checkpoint is written, and neither a merge nor parity is launched."
+}

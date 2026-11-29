@@ -1,0 +1,6 @@
+{
+  "kind": "missing",
+  "request": {},
+  "expected_status": "REFUSED",
+  "why": "The empty request supplies neither checkpoint nor run_manifest. This is the declared FE-IN-001 input BLOCK: REFUSED 96, no composed evaluation, and no workflow_record or other artifact."
+}

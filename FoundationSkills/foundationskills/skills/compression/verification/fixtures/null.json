@@ -1,0 +1,8 @@
+{
+  "kind": "null",
+  "request": {
+    "action": null
+  },
+  "expected_status": "REFUSED",
+  "why": "A null action becomes the empty action string during input validation and is not in ACTIONS. CP-IN-007 requires REFUSED 96, with no preflight execution and no files written."
+}

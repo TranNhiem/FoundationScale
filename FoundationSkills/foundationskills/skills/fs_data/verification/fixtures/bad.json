@@ -1,0 +1,10 @@
+{
+  "kind": "bad",
+  "request": {
+    "sources": [],
+    "pipeline": {},
+    "target_format": "not-a-real-target-format"
+  },
+  "expected_status": "REFUSED",
+  "why": "Empty sources and an empty pipeline provide no usable input. check_inputs must fire FD-IN-001 and return REFUSED 96 before the invalid target_format can reach data_engine; nothing may be written."
+}

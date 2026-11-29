@@ -1,0 +1,39 @@
+{
+  "kind": "bad",
+  "request": {
+    "answers": {
+      "objective": "answer Turkish medical board questions with short explanations",
+      "capabilities": [
+        "medical QA in Turkish"
+      ],
+      "goal": "domain_expert",
+      "domain": "medicine",
+      "preserve_general": true,
+      "base_model": {
+        "name_or_path": "hf/Qwen2.5-7B",
+        "size_b": 7,
+        "arch": "dense"
+      },
+      "sources": [
+        {
+          "uri": "s3://data/med-qa-tr.jsonl",
+          "approx_tokens": 120000000
+        }
+      ],
+      "hardware": {
+        "gpu": "gb200",
+        "gpus_per_node": 8,
+        "nodes": 2
+      },
+      "data_facts": {
+        "has_verifiable_answers": true,
+        "has_pairs": false,
+        "has_instructions": true
+      },
+      "rl_algorithm": "dr_grpo"
+    },
+    "confirmed": true
+  },
+  "expected_status": "RED",
+  "why": "The source lacks kind, so the frontier is empty but goal_from_answers raises. run returns a PASS-phase reject payload with goal_spec_valid false, and check_handoff converts that flag to RED 5 under FG-HO-003. No goal_spec may be written."
+}

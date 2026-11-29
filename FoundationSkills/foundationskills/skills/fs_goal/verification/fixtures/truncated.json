@@ -1,0 +1,11 @@
+{
+  "kind": "truncated",
+  "request": {
+    "answers": {
+      "objective": "answer Turkish medical board questions"
+    },
+    "confirmed": true
+  },
+  "expected_status": "UNMEASURED",
+  "why": "The truncated answers leave the intake grilling frontier nonempty. FG-HO-001 requires UNMEASURED 95 with one question per missing fact and no goal_spec write, even though confirmed is true."
+}

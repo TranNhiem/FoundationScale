@@ -1,0 +1,5 @@
+{
+  "skill": "fs_handoff",
+  "side_effects": "filesystem_only",
+  "why": "The skill reads request-named artifact files and, on PASS, writes one handoff artifact through write_artifact to record_dir or the run artifacts directory. It invokes no other skill and performs no network access, downloads, deployment, subprocess, or job launch. REFUSED input-validation paths write nothing."
+}

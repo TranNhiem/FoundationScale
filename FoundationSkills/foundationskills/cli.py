@@ -534,6 +534,8 @@ def _cmd_verify_skill(args: argparse.Namespace) -> int:
         argv += ["--skill-dir", args.skill_dir]
     if args.out:
         argv += ["--out", args.out]
+    if args.allow_side_effects:
+        argv += ["--allow-side-effects"]
     return verify_main(argv)
 
 def _cmd_hash(args: argparse.Namespace) -> int:
@@ -860,6 +862,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("skill")
     p.add_argument("--skill-dir", default=None, help="defaults to foundationskills/skills/<skill>")
     p.add_argument("--out", default=None, help="write the qualification report JSON here (atomic)")
+    p.add_argument("--allow-side-effects", action="store_true", help="never in CI")
     p.set_defaults(func=_cmd_verify_skill)
 
     p = sub.add_parser("limits", help="README limits generated from a probe record (A5.3)")

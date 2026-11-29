@@ -1,0 +1,12 @@
+{
+  "kind": "stale",
+  "request": {
+    "checkpoint": "",
+    "run_manifest": null,
+    "eval_cache": "/stale/eval/cache",
+    "out": "/stale/out",
+    "baseline_cache": "/stale/baseline/cache"
+  },
+  "expected_status": "REFUSED",
+  "why": "Stale-looking cache and output locations do not provide a checkpoint or run manifest. FE-IN-001 fires from the request alone with REFUSED 96, so no stale state is read and the side-effecting evaluation path is never reached."
+}

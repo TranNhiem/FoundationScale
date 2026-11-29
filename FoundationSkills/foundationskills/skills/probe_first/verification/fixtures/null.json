@@ -1,0 +1,16 @@
+{
+  "kind": "null",
+  "request": {
+    "plan_draft": "request.json",
+    "probe_report": null,
+    "checks": [
+      {
+        "stage": "sft",
+        "backend": "fsdp"
+      }
+    ],
+    "out": "artifacts"
+  },
+  "expected_status": "REFUSED",
+  "why": "A null probe_report violates the declared string type and supplies no measured probe. It must produce REFUSED 96, either at schema validation or through PF-IN-001's absent-probe path, and no probe_report artifact may be written."
+}

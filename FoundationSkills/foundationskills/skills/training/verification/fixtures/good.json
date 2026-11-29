@@ -1,0 +1,4 @@
+{
+  "kind": "good",
+  "not_applicable": "No provably side-effect-free PASS path exists: PASS requires run(), which probes FoundationScale and writes a training_plan artifact, while the skill also has a reachable agentic runtime probe that can start a container. Under the launches_jobs classification, an executable good fixture is therefore not permitted."
+}

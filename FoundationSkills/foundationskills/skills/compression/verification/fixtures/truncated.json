@@ -1,0 +1,8 @@
+{
+  "kind": "truncated",
+  "request": {
+    "action": "ver"
+  },
+  "expected_status": "REFUSED",
+  "why": "The truncated action 'ver' is not one of check, plan, or verify. CP-IN-007 requires REFUSED 96 at the first input-validation branch, without reading a spec or invoking preflight."
+}
