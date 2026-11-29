@@ -25,6 +25,7 @@ from foundationscale.agentic_rl.harness.gemma4_protocol import (
     from_hf_tokenizer as gemma4_inline_from_hf,
 )
 from foundationscale.agentic_rl.harness.native_tool_loop import NativeToolLoop
+from foundationscale.agentic_rl.host_tools import EngineWorldTools
 from foundationscale.agentic_rl.rewards.base import MathRewardFn, ScienceRewardFn
 from foundationscale.agentic_rl.rewards.math import MathAnswerReward
 from foundationscale.agentic_rl.rewards.science import ScienceAnswerReward
@@ -41,8 +42,14 @@ async def evaluate(a: argparse.Namespace) -> dict:
         temperature=1.0, top_p=0.95, top_k=0, min_p=0.0, presence_penalty=0.0,
         repetition_penalty=1.0, max_new_tokens=a.max_tokens,
     )  # fmt: skip
+    # A hidden-state world (harness.tool_world): submit + world tools, executed here, no bash.
+    world = EngineWorldTools(a.tool_world) if a.tool_world else None
+    tools = default_tools()
+    if world is not None:
+        tools = {"submit": tools["submit"], **world.specs()}
     loop = NativeToolLoop(
-        tools=default_tools(),
+        tools=tools,
+        host_tools=world,
         parser=_make_parser(a.parser),
         sampling=sampling,
         tokenizer=tok,
@@ -116,6 +123,9 @@ def main() -> None:
     p.add_argument("--reward", choices=["math", "science"], default="math")
     p.add_argument(
         "--tool-pythonpath", default="", help="PYTHONPATH for tool commands (e.g. RDKit)"
+    )
+    p.add_argument(
+        "--tool-world", default="", help="engine tool_env for hidden-state worlds (no bash)"
     )
     p.add_argument(
         "--per-task-out",
