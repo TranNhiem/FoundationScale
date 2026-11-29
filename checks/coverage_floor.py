@@ -229,6 +229,7 @@ FLOORS: dict[str, int] = {
     "src/foundationscale/agentic_rl/host_tools.py": 100,  # measured 100.0%
     "src/foundationscale/agentic_rl/engines/chat_media.py": 100,  # target; gate measures
     "src/foundationscale/agentic_rl/rewards/judge.py": 100,  # measured 100.0%
+    "src/foundationscale/agentic_rl/rewards/judge_set.py": 100,  # target; gate measures
     "src/foundationscale/agentic_rl/rewards/science.py": 100,  # measured 100.0%
     "src/foundationscale/agentic_rl/sandbox/broker.py": 100,  # measured 100.0%
     "src/foundationscale/agentic_rl/sandbox/snapshot_store.py": 95,  # measured 96.8%

@@ -431,7 +431,9 @@ class JudgeConfig:
 
     base_url: str
     model: str
-    rubric_path: str
+    # Exactly one of rubric_path (one rubric for every task) and rubric_set_path (a
+    # hash-verified manifest; each task names its rubric in metadata['rubric_id']).
+    rubric_path: str | None
     calibration_path: str
     api_key_env: str | None = None
     min_agreement: float = 0.8
@@ -439,6 +441,7 @@ class JudgeConfig:
     votes: int = 1
     max_spread: float = 0.34
     timeout_s: float = 120.0
+    rubric_set_path: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1673,7 +1676,8 @@ def _resolve_routes(
 _JUDGE_FIELDS: dict[str, tuple[str, Any, Any, bool]] = {
     "judge_base_url": ("base_url", str, None, True),
     "judge_model": ("model", str, None, True),
-    "judge_rubric_path": ("rubric_path", str, None, True),
+    "judge_rubric_path": ("rubric_path", str | None, None, False),
+    "judge_rubric_set_path": ("rubric_set_path", str | None, None, False),
     "judge_calibration_path": ("calibration_path", str, None, True),
     "judge_api_key_env": ("api_key_env", str | None, None, False),
     "judge_min_agreement": ("min_agreement", float, 0.8, False),
@@ -1716,9 +1720,15 @@ def _build_judge(
             required=required,
             provenance=provenance,
         )
-    for field_name in ("base_url", "model", "rubric_path", "calibration_path"):
+    for field_name in ("base_url", "model", "calibration_path"):
         if not values[field_name]:
             raise AgenticConfigRefusal(f"reward.judge_{field_name}: must be a non-empty str")
+    if bool(values["rubric_path"]) == bool(values["rubric_set_path"]):
+        raise AgenticConfigRefusal(
+            f"reward.judge_rubric_path / reward.judge_rubric_set_path: are "
+            f"{values['rubric_path']!r} / {values['rubric_set_path']!r}: exactly one must be a "
+            f"non-empty str (one rubric for every task, or a manifest of per-task rubrics)"
+        )
     if not 0.0 < values["min_agreement"] <= 1.0:
         raise AgenticConfigRefusal(
             f"reward.judge_min_agreement: is {values['min_agreement']!r}: it must lie in (0, 1]"

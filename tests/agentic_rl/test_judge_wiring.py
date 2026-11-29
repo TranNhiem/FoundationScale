@@ -149,3 +149,55 @@ def test_real_run_builds_the_judge_reward_with_the_declared_votes(tmp_path: Path
     reward = cli._build_real_run(build_config(raw, {})).reward
     assert isinstance(reward, JudgeRewardFn)
     assert (reward.votes, reward.max_spread) == (3, 0.5)
+
+
+def _rubric_set(tmp_path: Path) -> str:
+    import hashlib
+
+    rubric = Path(_rubric(tmp_path))
+    digest = hashlib.sha256(rubric.read_bytes()).hexdigest()
+    manifest = tmp_path / "set.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "rubric_set_id": "nv1",
+                "rubrics": [{"rubric_id": "report_v1", "path": rubric.name, "sha256": digest}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return str(manifest)
+
+
+def test_exactly_one_of_rubric_path_and_rubric_set_path(tmp_path: Path) -> None:
+    both = _judge_raw(tmp_path, judge_rubric_set_path=_rubric_set(tmp_path))
+    with pytest.raises(AgenticConfigRefusal, match="exactly one"):
+        build_config(both, {})
+    neither = _judge_raw(tmp_path)
+    del neither["reward"]["judge_rubric_path"]
+    with pytest.raises(AgenticConfigRefusal, match="exactly one"):
+        build_config(neither, {})
+
+
+def test_set_mode_builds_a_dispatching_judge_behind_the_set_calibration_gate(
+    tmp_path: Path,
+) -> None:
+    from foundationscale.agentic_rl.rewards.judge_set import RubricSet
+
+    raw = _judge_raw(tmp_path, judge_rubric_set_path=_rubric_set(tmp_path))
+    del raw["reward"]["judge_rubric_path"]
+    config = build_config(raw, {})
+    with pytest.raises(JudgeCalibrationRefusal):  # no set report yet
+        cli._reward_scorer(config)
+    judge = config.reward.judge
+    assert judge is not None and judge.rubric_set_path is not None
+    rubric_set = RubricSet.load(judge.rubric_set_path)
+    report = {
+        "rubric_set_id": "nv1", "rubric_set_digest": rubric_set.digest,
+        "judge_model": "judge-model", "agreement": 0.9, "n": 40,
+    }  # fmt: skip
+    (tmp_path / "calibration.json").write_text(json.dumps(report), encoding="utf-8")
+    setup = cli._reward_scorer(config)
+    assert isinstance(setup, cli._JudgeSetup)
+    assert setup.rubric is None and setup.rubric_set is not None
+    assert setup.rubric_set.ids == ("report_v1",)

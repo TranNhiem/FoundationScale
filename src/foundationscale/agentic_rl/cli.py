@@ -74,6 +74,11 @@ from foundationscale.agentic_rl.rewards.judge import (
     Rubric,
     require_calibrated,
 )
+from foundationscale.agentic_rl.rewards.judge_set import (
+    RubricSet,
+    RubricSetRewardFn,
+    require_set_calibrated,
+)
 from foundationscale.agentic_rl.rewards.math import MathAnswerReward
 from foundationscale.agentic_rl.rewards.music import MusicReward
 from foundationscale.agentic_rl.rewards.science import ScienceAnswerReward
@@ -293,8 +298,10 @@ class _JudgeSetup:
     """``reward.kind="judge"``: the rubric and client, built only after the calibration
     gate passed (``require_calibrated``) and the key variable (if declared) exists."""
 
-    rubric: Rubric
+    rubric: Rubric | None
     client: OpenAIJudgeClient
+    # Set mode (reward.judge_rubric_set_path): per-task rubrics, set-level calibration.
+    rubric_set: RubricSet | None = None
 
 
 def _judge_setup(config: AgenticRLConfig) -> _JudgeSetup:
@@ -306,17 +313,30 @@ def _judge_setup(config: AgenticRLConfig) -> _JudgeSetup:
             f"reward.judge_api_key_env: environment variable {judge.api_key_env!r} is unset or "
             f"empty -- every judge call would abstain, so the run is refused up front"
         )
-    rubric = Rubric.from_json(judge.rubric_path)
-    require_calibrated(
-        judge.calibration_path, rubric, min_agreement=judge.min_agreement, min_n=judge.min_n
-    )
+    rubric: Rubric | None = None
+    rubric_set: RubricSet | None = None
+    if judge.rubric_set_path is not None:
+        rubric_set = RubricSet.load(judge.rubric_set_path)
+        require_set_calibrated(
+            judge.calibration_path,
+            rubric_set,
+            judge.model,
+            min_agreement=judge.min_agreement,
+            min_n=judge.min_n,
+        )
+    else:
+        assert judge.rubric_path is not None  # config: exactly one of the two is set
+        rubric = Rubric.from_json(judge.rubric_path)
+        require_calibrated(
+            judge.calibration_path, rubric, min_agreement=judge.min_agreement, min_n=judge.min_n
+        )
     client = OpenAIJudgeClient(
         base_url=judge.base_url,
         model=judge.model,
         api_key_env=judge.api_key_env,
         timeout_s=judge.timeout_s,
     )
-    return _JudgeSetup(rubric=rubric, client=client)
+    return _JudgeSetup(rubric=rubric, client=client, rubric_set=rubric_set)
 
 
 def _reward_scorer(
@@ -475,13 +495,23 @@ def _build_real_run(config: AgenticRLConfig) -> RolloutHost:
     elif isinstance(scorer, _JudgeSetup):
         judge = config.reward.judge
         assert judge is not None
-        reward = JudgeRewardFn(
-            client=scorer.client,
-            rubric=scorer.rubric,
-            decode=chat_tokenizer.decode,
-            votes=judge.votes,
-            max_spread=judge.max_spread,
-        )
+        if scorer.rubric_set is not None:
+            reward = RubricSetRewardFn(
+                rubric_set=scorer.rubric_set,
+                client=scorer.client,
+                decode=chat_tokenizer.decode,
+                votes=judge.votes,
+                max_spread=judge.max_spread,
+            )
+        else:
+            assert scorer.rubric is not None
+            reward = JudgeRewardFn(
+                client=scorer.client,
+                rubric=scorer.rubric,
+                decode=chat_tokenizer.decode,
+                votes=judge.votes,
+                max_spread=judge.max_spread,
+            )
     elif isinstance(scorer, SweReward):
         reward = scorer  # reads the verify() report in outcome.metadata; needs no decoding
     elif isinstance(scorer, MathAnswerReward):

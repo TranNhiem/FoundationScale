@@ -410,6 +410,12 @@ PENDING_ENROLMENT: dict[str, str] = {
         "tests/agentic_rl/test_host_tools.py, but no mutation row yet proves a leaked world "
         "spec would be caught."
     ),
+    "src/foundationscale/agentic_rl/rewards/judge_set.py": (
+        "NV-2 per-task rubric sets (hash-verified manifest, set-level calibration gate, "
+        "dispatch on metadata['rubric_id']): line-covered by tests/agentic_rl/test_judge_set.py "
+        "and test_judge_wiring.py, but no mutation row yet proves a skipped hash check would "
+        "be caught."
+    ),
     "src/foundationscale/agentic_rl/media.py": (
         "MM-1a media contract (content-addressed ImageRef, MediaBundle schema v1, byte-level "
         "verify: digest, size, magic-byte MIME): line-covered by tests/agentic_rl/"
