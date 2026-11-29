@@ -80,6 +80,8 @@ class RawVerdict:
     executed: bool
     fresh_workdir: str | None
     reasons: tuple[str, ...]
+    # One of core.envelope.FAILURE_CLASSES; None when the child produced no classification.
+    failure_class: str | None = None
 
     def __post_init__(self) -> None:
         if self.verdict not in VERDICTS:
@@ -126,6 +128,7 @@ class RawVerdict:
             "executed": self.executed,
             "fresh_workdir": self.fresh_workdir,
             "reasons": list(self.reasons),
+            "failure_class": self.failure_class,
         }
 
     @classmethod

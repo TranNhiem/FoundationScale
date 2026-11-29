@@ -14,6 +14,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from foundationskills.core.envelope import FAILURE_CLASSES
 from foundationskills.core.registry import get_skill
 from foundationskills.verification.contract import (
     RawVerdict,
@@ -78,6 +79,7 @@ def _failure(
         executed=False,
         fresh_workdir=fresh_workdir,
         reasons=(reason,),
+        failure_class="verifier_error",
     )
 
 
@@ -246,10 +248,16 @@ def verify_run(
             executed=True,
             fresh_workdir=kept,
             reasons=reasons,
+            failure_class=_known_failure_class(data.get("failure_class")),
         )
     finally:
         if not keep:
             shutil.rmtree(workdir, ignore_errors=True)
+
+
+def _known_failure_class(value: Any) -> str | None:
+    """Keep the child's failure class only if it is one the envelope vocabulary defines."""
+    return value if isinstance(value, str) and value in FAILURE_CLASSES else None
 
 
 def qualify(skill_name: str, skill_dir: str | Path) -> QualificationReport:
@@ -263,6 +271,7 @@ def qualify(skill_name: str, skill_dir: str | Path) -> QualificationReport:
         actual_status: str | None = None
         verdict: str | None = None
         false_accept = false_reject = error = False
+        failure_class: str | None = None
         if fixture.not_applicable is None:
             result = verify_run(
                 skill_name,
@@ -271,6 +280,7 @@ def qualify(skill_name: str, skill_dir: str | Path) -> QualificationReport:
                 workdir_files=fixture.workdir_files,
             )
             actual_status, verdict = result.skill_status, result.verdict
+            failure_class = result.failure_class
             false_accept = actual_status == "PASS" and fixture.expected_status != "PASS"
             false_reject = fixture.expected_status == "PASS" and (
                 actual_status != "PASS" or verdict != "PASS"
@@ -286,6 +296,7 @@ def qualify(skill_name: str, skill_dir: str | Path) -> QualificationReport:
                 "false_accept": false_accept,
                 "false_reject": false_reject,
                 "error": error,
+                "failure_class": failure_class,
             }
         )
     return QualificationReport(

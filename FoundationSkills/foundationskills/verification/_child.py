@@ -8,6 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from foundationskills.core.contract import SkillContext
+from foundationskills.core.envelope import classify_failure
 from foundationskills.core.registry import get_skill
 
 
@@ -36,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
                 {"path": artifact.path, "sha256": artifact.sha256} for artifact in result.artifacts
             ],
             "findings": [asdict(finding) for finding in result.findings],
+            "failure_class": classify_failure(result),
         }
         print(json.dumps(output, default=str))
         return 0

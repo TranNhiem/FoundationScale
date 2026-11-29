@@ -260,3 +260,50 @@ def test_side_effecting_skill_fixtures_are_refused_unless_audited(tmp_path) -> N
     undeclared = tmp_path / "undeclared" / "verification" / "fixtures"
     undeclared.mkdir(parents=True)
     assert verify_main(["fs_status", "--skill-dir", str(tmp_path / "undeclared")]) == 96
+
+
+def test_failure_class_is_recorded_per_run_and_per_qualify_case(tmp_path: Path) -> None:
+    """Every verdict carries the envelope failure class; ERROR runs are verifier_error."""
+    good = verify_run("fs_status", fixture_request("good"), ACCEPTANCE_PATH)
+    assert good.failure_class == "none"
+    refused = verify_run("fs_status", fixture_request("bad"), ACCEPTANCE_PATH)
+    assert refused.failure_class in {"refusal", "validation_failure"}
+    assert RawVerdict.from_dict(refused.to_dict()).failure_class == refused.failure_class
+
+    path = tmp_path / "acceptance.json"
+    path.write_text(
+        json.dumps(
+            {
+                "skill": "fs_skill_that_cannot_exist",
+                "version": "1",
+                "postconditions": [{"kind": "status_in", "allowed": ["PASS"]}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    error = verify_run("fs_skill_that_cannot_exist", {}, path, timeout_s=30.0)
+    assert error.failure_class == "verifier_error"
+
+    report = qualify("fs_status", SKILL_DIR)
+    for case in report.cases:
+        if case["verdict"] is None:
+            assert case["failure_class"] is None
+        elif case["actual_status"] == Status.PASS.value:
+            assert case["failure_class"] == "none"
+        else:
+            assert case["failure_class"] not in (None, "none")
+
+
+def test_unknown_child_failure_class_is_dropped() -> None:
+    """A child cannot inject a class outside the envelope vocabulary."""
+    from foundationskills.verification.runner import _known_failure_class
+
+    assert _known_failure_class("refusal") == "refusal"
+    assert _known_failure_class("totally_fine") is None
+    assert _known_failure_class(3) is None
+
+
+def test_old_verdict_dicts_without_failure_class_still_load() -> None:
+    data = make_raw().to_dict()
+    data.pop("failure_class")
+    assert RawVerdict.from_dict(data).failure_class is None
