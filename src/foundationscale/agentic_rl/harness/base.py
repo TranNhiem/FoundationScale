@@ -26,6 +26,7 @@ from foundationscale.agentic_rl.contracts import (
     Trajectory,
     Turn,
 )
+from foundationscale.agentic_rl.media import MediaBundle, MediaRefusal
 
 __all__ = [
     "SegmentOutcome",
@@ -367,6 +368,8 @@ class EpisodeTask:
     session_id: str
     messages: tuple[Mapping[str, str], ...]
     metadata: Mapping[str, str] = field(default_factory=dict)
+    # MM-1a: images in the prompt (agentic_rl.media). None = a text-only task (the default).
+    prompt_media: MediaBundle | None = None
 
     def __post_init__(self) -> None:
         where = "EpisodeTask"
@@ -429,6 +432,16 @@ class EpisodeTask:
                 )
             frozen_messages.append(MappingProxyType({"role": role, "content": content}))
         metadata = _str_mapping(self.metadata, where=where, name="metadata")
+        if self.prompt_media is not None:
+            if not isinstance(self.prompt_media, MediaBundle):
+                raise HarnessRefusal(
+                    f"{where}: field 'prompt_media' is {_described(self.prompt_media)}: expected "
+                    f"None or an agentic_rl.media.MediaBundle"
+                )
+            try:
+                self.prompt_media.validate_anchors(frozen_messages)
+            except MediaRefusal as exc:
+                raise HarnessRefusal(f"{where}: field 'prompt_media': {exc}") from None
         object.__setattr__(self, "uid", uid)
         object.__setattr__(self, "session_id", session_id)
         object.__setattr__(self, "messages", tuple(frozen_messages))

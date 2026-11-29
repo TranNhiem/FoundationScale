@@ -398,6 +398,12 @@ PENDING_ENROLMENT: dict[str, str] = {
         "line-covered by tests/agentic_rl/test_eval_stats.py, but no mutation row yet proves a "
         "flipped estimator or percentile index would be caught."
     ),
+    "src/foundationscale/agentic_rl/media.py": (
+        "MM-1a media contract (content-addressed ImageRef, MediaBundle schema v1, byte-level "
+        "verify: digest, size, magic-byte MIME): line-covered by tests/agentic_rl/"
+        "test_media_contract.py, but no mutation row yet proves a dropped digest check would be "
+        "caught."
+    ),
     "src/foundationscale/agentic_rl/rewards/science.py": (
         "science-answer reward (closed checker set label/numeric/span_f1, MCQ letter-or-text "
         "matching, JSON-decoded str metadata): line-covered by tests/agentic_rl/"

@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from foundationscale.agentic_rl.harness.base import EpisodeTask, HarnessRefusal
+from foundationscale.agentic_rl.media import MediaBundle, MediaRefusal
 from foundationscale.rl.advantage import SEGMENT_SEPARATOR
 
 __all__ = (
@@ -63,8 +64,16 @@ def _parse_row(path: str, line_number: int, raw_line: str) -> EpisodeTask | None
     if "messages" not in row:
         raise TaskSourceRefusal(f"{where}: is missing key 'messages'")
     metadata = row.get("metadata", {})
+    media = None
+    if row.get("prompt_media") is not None:  # MM-1a: images in the prompt
+        try:
+            media = MediaBundle.from_json(row["prompt_media"])
+        except MediaRefusal as exc:
+            raise TaskSourceRefusal(f"{where}: field 'prompt_media': {exc}") from exc
     try:
-        return EpisodeTask(uid=uid, session_id=uid, messages=row["messages"], metadata=metadata)
+        return EpisodeTask(
+            uid=uid, session_id=uid, messages=row["messages"], metadata=metadata, prompt_media=media
+        )
     except HarnessRefusal as exc:
         raise TaskSourceRefusal(f"{where}: {exc}") from exc
 

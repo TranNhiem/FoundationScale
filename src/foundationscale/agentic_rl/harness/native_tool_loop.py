@@ -480,6 +480,12 @@ class NativeToolLoop(HarnessAdapter):
                 "supported -- a checkpoint does not carry the closed segments, so resuming one "
                 "would silently drop them from training"
             )
+        if task.prompt_media is not None:
+            raise NativeToolLoopRefusal(
+                f"run_episode: task {task.uid!r} has prompt_media (images), but this build renders "
+                f"text-only prompts -- MM-1b (processor rendering + engine multi_modal_data) is "
+                f"required; refusing rather than silently dropping the images"
+            )
         if self.inline_observations is not None and (
             resume is not None or checkpoint_hook is not None
         ):
