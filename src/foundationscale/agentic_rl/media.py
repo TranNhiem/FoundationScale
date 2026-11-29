@@ -18,11 +18,13 @@ its digest and returns the reference. Metadata stays ``str -> str``: media is a 
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
 import re
-import shutil
+import stat
+import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -101,7 +103,7 @@ class ImageRef:
         missing, extra = keys - set(raw), set(raw) - keys
         if missing or extra:
             raise MediaRefusal(
-                f"ImageRef: keys missing {sorted(missing)} / unknown {sorted(extra)}"
+                f"ImageRef: keys missing {sorted(missing)} / unknown {sorted(map(repr, extra))}"
             )
         return cls(**{k: raw[k] for k in keys})
 
@@ -150,14 +152,14 @@ class MediaBundle:
             raise MediaRefusal(f"MediaBundle: is {_described(raw)}, not a JSON object")
         extra = set(raw) - {"schema_version", "images"}
         if extra:
-            raise MediaRefusal(f"MediaBundle: unknown keys {sorted(extra)}")
+            raise MediaRefusal(f"MediaBundle: unknown keys {sorted(map(repr, extra))}")
+        version = raw.get("schema_version", MEDIA_SCHEMA_VERSION)
+        if type(version) is not int:  # JSON true / 1.0 must not pass as version 1
+            raise MediaRefusal(f"MediaBundle: field 'schema_version' is {_described(version)}")
         images = raw.get("images")
         if not isinstance(images, list):
             raise MediaRefusal(f"MediaBundle: field 'images' is {_described(images)}, not a list")
-        return cls(
-            images=tuple(ImageRef.from_json(i) for i in images),
-            schema_version=raw.get("schema_version", MEDIA_SCHEMA_VERSION),
-        )
+        return cls(images=tuple(ImageRef.from_json(i) for i in images), schema_version=version)
 
 
 def cas_path(root: str | os.PathLike[str], ref: ImageRef) -> Path:
@@ -173,24 +175,54 @@ def _sniff(head: bytes) -> str | None:
     return None
 
 
+def _read_regular(path: Path, *, limit: int, label: str) -> bytes:
+    """Read at most ``limit`` bytes from a REGULAR file opened without following a final symlink;
+    refuse symlinks, FIFOs, devices and anything larger than ``limit``."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as exc:
+        raise MediaRefusal(
+            f"{label}: {path.name} is unreadable or a symlink ({exc.strerror})"
+        ) from None
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise MediaRefusal(f"{label}: {path.name} is not a regular file")
+        if info.st_size > limit:
+            raise MediaRefusal(f"{label}: {info.st_size} bytes exceeds max_bytes={limit}")
+        with os.fdopen(fd, "rb", closefd=False) as handle:
+            data = handle.read(limit + 1)
+    finally:
+        os.close(fd)
+    if len(data) > limit:
+        raise MediaRefusal(f"{label}: more than max_bytes={limit} bytes")
+    return data
+
+
+def _check_parents(path: Path, label: str) -> None:
+    """No symlinked directory between the store root and the object."""
+    for parent in (path.parent, path.parent.parent):
+        if parent.is_symlink():
+            raise MediaRefusal(f"{label}: store directory {parent.name} is a symlink")
+
+
 def verify_image(
     root: str | os.PathLike[str], ref: ImageRef, *, max_bytes: int = DEFAULT_MAX_BYTES
 ) -> bytes:
     """Read and verify one referenced image; return its bytes or raise MediaRefusal."""
-    path = cas_path(root, ref)
-    try:
-        data = path.read_bytes()
-    except OSError as exc:
+    if ref.byte_length > max_bytes:
         raise MediaRefusal(
-            f"image {ref.order}: {ref.cas_uri} is unreadable in the store ({exc})"
-        ) from None
+            f"image {ref.order}: {ref.byte_length} bytes exceeds max_bytes={max_bytes}"
+        )
+    path = cas_path(root, ref)
+    label = f"image {ref.order}"
+    _check_parents(path, label)
+    data = _read_regular(path, limit=max_bytes, label=label)
     if len(data) != ref.byte_length:
         raise MediaRefusal(
             f"image {ref.order}: field 'byte_length' is {ref.byte_length} but the stored bytes are "
             f"{len(data)}"
         )
-    if len(data) > max_bytes:
-        raise MediaRefusal(f"image {ref.order}: {len(data)} bytes exceeds max_bytes={max_bytes}")
     if hashlib.sha256(data).hexdigest() != ref.sha256:
         raise MediaRefusal(f"image {ref.order}: field 'sha256' does not match the stored bytes")
     if _sniff(data[:16]) != ref.mime:
@@ -207,20 +239,37 @@ def cas_put(
     *,
     anchor_message_index: int,
     order: int,
+    max_bytes: int = DEFAULT_MAX_BYTES,
 ) -> ImageRef:
-    """Copy ``source`` into the store under its digest (idempotent) and return its reference."""
-    data = Path(source).read_bytes()
+    """Copy ``source`` into the store under its digest and return its reference.
+
+    The source is read ONCE (bounded, regular file only) and those exact bytes are hashed, sniffed
+    and written through a unique temporary file, so a swapped source cannot poison the store; an
+    existing object is re-verified, and replaced if it does not hold the expected bytes."""
+    data = _read_regular(Path(source), limit=max_bytes, label="cas_put")
     mime = _sniff(data[:16])
     if mime is None:
         raise MediaRefusal(f"cas_put: {source} is not a PNG, JPEG or WebP image")
     digest = hashlib.sha256(data).hexdigest()
     ref = ImageRef(f"sha256/{digest}", digest, len(data), mime, anchor_message_index, order)
     target = cas_path(root, ref)
-    if not target.exists():
-        target.parent.mkdir(parents=True, exist_ok=True)
-        tmp = target.with_name(f"{digest}.tmp.{os.getpid()}")
-        shutil.copyfile(source, tmp)
-        tmp.replace(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    _check_parents(target, "cas_put")
+    if target.exists() or target.is_symlink():
+        try:
+            verify_image(root, ref, max_bytes=max_bytes)
+            return ref
+        except MediaRefusal:
+            target.unlink()  # a poisoned or symlinked object: replace it with the verified bytes
+    fd, tmp = tempfile.mkstemp(prefix=f".{digest[:16]}.", dir=target.parent)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        Path(tmp).replace(target)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            Path(tmp).unlink()
+        raise
     return ref
 
 

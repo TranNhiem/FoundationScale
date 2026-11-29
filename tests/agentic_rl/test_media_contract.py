@@ -180,3 +180,90 @@ def test_a_riff_file_that_is_not_webp_is_not_an_image(tmp_path: Path) -> None:
     webp = tmp_path / "a.webp"
     webp.write_bytes(b"RIFF\x24\x00\x00\x00WEBPVP8 " + b"\x00" * 16)
     assert cas_put(tmp_path / "cas", webp, anchor_message_index=1, order=0).mime == "image/webp"
+
+
+def test_hardening_symlinks_fifos_oversize_and_poisoned_objects(tmp_path: Path) -> None:
+    import os
+
+    root = tmp_path / "cas"
+    src = _png(tmp_path / "a.png")
+    ref = cas_put(root, src, anchor_message_index=1, order=0)
+    obj = cas_path(root, ref)
+    # A symlinked object is refused even when it points at the right bytes.
+    real = tmp_path / "elsewhere.png"
+    real.write_bytes(obj.read_bytes())
+    obj.unlink()
+    obj.symlink_to(real)
+    with pytest.raises(MediaRefusal, match="symlink|outside"):
+        verify_image(root, ref)
+    # cas_put replaces a poisoned (symlinked) object with verified bytes.
+    assert cas_put(root, src, anchor_message_index=1, order=0) == ref
+    assert not obj.is_symlink() and verify_image(root, ref)
+    # A poisoned regular object (wrong bytes) is replaced too.
+    obj.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * (ref.byte_length - 8))
+    assert cas_put(root, src, anchor_message_index=1, order=0) == ref
+    assert verify_image(root, ref)
+    # Oversize: refused before reading, on verify and on export.
+    with pytest.raises(MediaRefusal, match="max_bytes"):
+        verify_image(root, ImageRef(**{**ref.to_json(), "byte_length": 10**9}))
+    with pytest.raises(MediaRefusal, match="max_bytes"):
+        cas_put(root, src, anchor_message_index=1, order=0, max_bytes=10)
+    # FIFOs and other non-regular sources are refused without blocking.
+    fifo = tmp_path / "pipe"
+    os.mkfifo(fifo)
+    with pytest.raises(MediaRefusal, match="not a regular file"):
+        cas_put(root, fifo, anchor_message_index=1, order=0)
+    # A symlinked store directory is refused.
+    shard = obj.parent
+    moved = tmp_path / "moved_shard"
+    shard.rename(moved)
+    shard.symlink_to(moved)
+    with pytest.raises(MediaRefusal, match="symlink|outside"):
+        verify_image(root, ref)
+
+
+def test_schema_version_and_key_types_are_strict() -> None:
+    good = MediaBundle((_ref(),)).to_json()
+    for bad in (True, 1.0):
+        with pytest.raises(MediaRefusal, match="schema_version"):
+            MediaBundle.from_json({**good, "schema_version": bad})
+    with pytest.raises(MediaRefusal, match="unknown keys"):
+        MediaBundle.from_json({**good, 1: "x"})
+    with pytest.raises(MediaRefusal, match="unknown"):
+        ImageRef.from_json({**_ref().to_json(), 2: "x"})
+
+
+def test_read_limits_cover_growth_and_size(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import os
+
+    import foundationscale.agentic_rl.media as media
+
+    big = tmp_path / "big.png"
+    big.write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 100)
+    with pytest.raises(MediaRefusal, match="exceeds max_bytes"):
+        media._read_regular(big, limit=50, label="t")
+    real_fstat = os.fstat
+
+    class Small:
+        def __init__(self, info: os.stat_result) -> None:
+            self.st_mode, self.st_size = info.st_mode, 1  # pretends the file is tiny (it grew)
+
+    monkeypatch.setattr(media.os, "fstat", lambda fd: Small(real_fstat(fd)))
+    with pytest.raises(MediaRefusal, match="more than max_bytes"):
+        media._read_regular(big, limit=50, label="t")
+
+
+def test_a_failed_store_write_leaves_no_temporary_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "cas"
+    src = _png(tmp_path / "a.png")
+
+    def boom(self: Path, target: Any) -> Any:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(Path, "replace", boom)
+    with pytest.raises(OSError, match="disk full"):
+        cas_put(root, src, anchor_message_index=1, order=0)
+    leftovers = [p for p in root.rglob("*") if p.is_file()]
+    assert leftovers == []
