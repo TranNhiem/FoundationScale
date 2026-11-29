@@ -233,9 +233,13 @@ def run_gate(
             else:
                 description = str(frontmatter.get("description", "")) if frontmatter else ""
                 result = advisory(description, skill_text)
-                if not isinstance(result, dict) or "consistent" not in result:
+                if (
+                    not isinstance(result, dict)
+                    or "consistent" not in result
+                    or not isinstance(result["consistent"], bool)
+                ):
                     raise ValueError("malformed advisory response")
-                consistent = bool(result["consistent"])
+                consistent = result["consistent"]
                 advisory_reason = str(result.get("reason", ""))
                 if consistent:
                     rows.append(
@@ -418,12 +422,25 @@ def run_gate(
             else:
                 report["installed"] = str(target)
         else:
-            target.mkdir(parents=True, exist_ok=True)
-            for rel_path in sorted(files):
-                dest = target / rel_path
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_bytes(files[rel_path])
-            report["installed"] = str(target)
+            try:
+                target.mkdir(parents=True, exist_ok=False)
+                for rel_path in sorted(files):
+                    dest = target / rel_path
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    with dest.open("xb") as fh:
+                        fh.write(files[rel_path])
+            except OSError:
+                rows[vg12_idx] = CheckResult(
+                    id="VG-12",
+                    title=_TITLES["VG-12"],
+                    status="REFUSED",
+                    note=rows[vg12_idx].note + "; target changed during installation",
+                )
+                report["status"] = "REFUSED"
+                report["exit_code"] = 96
+                report["checks"] = [r.to_dict() for r in rows]
+            else:
+                report["installed"] = str(target)
 
     return report
 

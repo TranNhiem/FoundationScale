@@ -182,7 +182,8 @@ class SubprocessRunner:
                 start_new_session=True,
             )
         except OSError as exc:
-            raise SandboxError(f"failed to spawn {list(argv)!r}: {exc}") from exc
+            # argv can contain agent commands and --env credentials; never copy it into errors.
+            raise SandboxError(f"failed to spawn external command: {exc}") from exc
         with self._lock:
             self._live.add(proc.pid)  # start_new_session: pgid == pid
         assert proc.stdout is not None and proc.stderr is not None

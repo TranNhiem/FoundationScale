@@ -400,14 +400,16 @@ class OpenAIJudgeClient:
 
     def _blocking_complete(self, payload: dict[str, object], secret: str | None) -> str:
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
-        if secret is not None:
-            headers["Authorization"] = f"Bearer {secret}"
         request = urllib.request.Request(
             self._endpoint(),
             data=json.dumps(payload).encode("utf-8"),
             headers=headers,
             method="POST",
         )
+        if secret is not None:
+            # Ordinary headers are copied into redirects; this one is sent only to the
+            # original judge endpoint, never to a redirect target.
+            request.add_unredirected_header("Authorization", f"Bearer {secret}")
         try:
             with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
                 body = response.read()
@@ -739,10 +741,11 @@ def require_calibrated(
             f"value is the rubric's 'rubric_id' {_described(rubric.rubric_id)} -- a report "
             f"calibrated on another rubric says nothing about this one"
         )
-    if report.n < min_n:
+    if report.n < max(1, min_n):
         raise JudgeCalibrationRefusal(
-            f"{where}: field 'report.n' is {report.n}: its legal range is [{min_n}, +inf) "
-            f"(min_n) -- too few measured pairs to trust the agreement figure"
+            f"{where}: field 'report.n' is {report.n}: its legal range is "
+            f"[{max(1, min_n)}, +inf) (min_n) -- too few measured pairs to trust the "
+            f"agreement figure"
         )
     if report.agreement < min_agreement:
         raise JudgeCalibrationRefusal(
