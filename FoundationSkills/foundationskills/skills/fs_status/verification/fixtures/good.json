@@ -1,0 +1,20 @@
+{
+  "kind": "good",
+  "request": {
+    "result": {
+      "status": "RED",
+      "exit_code": 5,
+      "skill": "example_skill",
+      "refusal": null,
+      "findings": [
+        {
+          "rule_id": "EX-CHECK",
+          "severity": "BLOCK",
+          "message": "The explained skill measured a failure."
+        }
+      ]
+    }
+  },
+  "expected_status": "PASS",
+  "why": "RED 5 agrees with the doctrine and is valid input. Successfully explaining that measured failure is fs_status PASS 0; the explained RED does not become fs_status RED."
+}

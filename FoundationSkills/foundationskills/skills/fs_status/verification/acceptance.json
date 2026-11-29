@@ -1,0 +1,28 @@
+{
+  "skill": "fs_status",
+  "version": "0.1.0",
+  "postconditions": [
+    {
+      "kind": "status_in",
+      "allowed": ["PASS", "REFUSED"]
+    },
+    {
+      "kind": "pass_requires_payload_keys",
+      "keys": ["source", "status", "exit_code", "meaning", "next_step"]
+    },
+    {
+      "kind": "pass_requires_artifacts"
+    },
+    {
+      "kind": "refused_writes_nothing"
+    },
+    {
+      "kind": "payload_echoes_request",
+      "pairs": [
+        ["status", "result.status"],
+        ["exit_code", "result.exit_code"],
+        ["skill", "result.skill"]
+      ]
+    }
+  ]
+}

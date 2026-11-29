@@ -525,6 +525,17 @@ def _cmd_eval_emit(args: argparse.Namespace) -> int:
     return 0
 
 
+
+def _cmd_verify_skill(args: argparse.Namespace) -> int:
+    from foundationskills.verification.runner import main as verify_main
+
+    argv = [args.skill]
+    if args.skill_dir:
+        argv += ["--skill-dir", args.skill_dir]
+    if args.out:
+        argv += ["--out", args.out]
+    return verify_main(argv)
+
 def _cmd_hash(args: argparse.Namespace) -> int:
     print(plan_hash(_load_payload(args.spec)))
     return 0
@@ -841,6 +852,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--deep", action="store_true")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=_cmd_probe)
+
+    p = sub.add_parser(
+        "verify-skill",
+        help="re-run a skill's fixtures in fresh processes and qualify its checker; exit 0/5/95/96",
+    )
+    p.add_argument("skill")
+    p.add_argument("--skill-dir", default=None, help="defaults to foundationskills/skills/<skill>")
+    p.add_argument("--out", default=None, help="write the qualification report JSON here (atomic)")
+    p.set_defaults(func=_cmd_verify_skill)
 
     p = sub.add_parser("limits", help="README limits generated from a probe record (A5.3)")
     p.add_argument("--probe-json", required=True, help="output of `fskills probe --deep --json`")

@@ -1,0 +1,6 @@
+{
+  "kind": "missing",
+  "request": {},
+  "expected_status": "REFUSED",
+  "why": "Neither a journal nor a result object is supplied. ST-IN-001 requires REFUSED 96 naming the missing input; absence of evidence cannot produce PASS."
+}

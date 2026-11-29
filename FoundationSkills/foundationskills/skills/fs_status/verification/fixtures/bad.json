@@ -1,0 +1,14 @@
+{
+  "kind": "bad",
+  "request": {
+    "result": {
+      "status": "PASS",
+      "exit_code": 5,
+      "skill": "example_skill",
+      "refusal": null,
+      "findings": []
+    }
+  },
+  "expected_status": "REFUSED",
+  "why": "PASS maps only to exit code 0. The claimed exit code 5 disagrees with the doctrine, so ST-IN-002 requires REFUSED 96 and no status_explanation artifact."
+}

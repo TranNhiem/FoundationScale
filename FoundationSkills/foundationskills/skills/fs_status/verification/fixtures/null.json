@@ -1,0 +1,8 @@
+{
+  "kind": "null",
+  "request": {
+    "result": null
+  },
+  "expected_status": "REFUSED",
+  "why": "A null result is not a result object, and no journal is present. ST-IN-001 requires REFUSED 96 and the run must write no status_explanation artifact."
+}

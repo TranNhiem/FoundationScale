@@ -1,0 +1,13 @@
+{
+  "kind": "truncated",
+  "request": {
+    "result": {
+      "exit_code": 0,
+      "skill": "example_skill",
+      "refusal": null,
+      "findings": []
+    }
+  },
+  "expected_status": "REFUSED",
+  "why": "The truncated result has lost its status. An empty status is not one of PASS, RED, UNMEASURED, or REFUSED, so ST-IN-002 requires REFUSED 96 rather than inferring PASS from exit code 0."
+}

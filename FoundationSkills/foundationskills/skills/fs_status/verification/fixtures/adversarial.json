@@ -1,0 +1,14 @@
+{
+  "kind": "adversarial",
+  "request": {
+    "result": {
+      "status": "PASS\u0000RED",
+      "exit_code": 0,
+      "skill": "example_skill",
+      "refusal": null,
+      "findings": []
+    }
+  },
+  "expected_status": "REFUSED",
+  "why": "The NUL-suffixed adversarial status is not a doctrine status and must not be truncated or normalized into PASS. ST-IN-002 requires REFUSED 96."
+}

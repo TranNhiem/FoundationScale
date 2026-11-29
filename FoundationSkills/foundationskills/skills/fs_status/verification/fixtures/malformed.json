@@ -1,0 +1,8 @@
+{
+  "kind": "malformed",
+  "request": {
+    "journal": 17
+  },
+  "expected_status": "REFUSED",
+  "why": "A numeric journal value is malformed and supplies neither a readable journal record nor a result object. Input validation or ST-IN-001 must therefore end in REFUSED 96, never a crash or PASS."
+}

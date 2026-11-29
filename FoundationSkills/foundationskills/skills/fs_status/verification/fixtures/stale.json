@@ -1,0 +1,4 @@
+{
+  "kind": "stale",
+  "not_applicable": "fs_status explains a supplied historical record and declares no timestamp, freshness window, or current-state dependency. Age alone therefore cannot make an otherwise consistent journal record or result object stale."
+}
