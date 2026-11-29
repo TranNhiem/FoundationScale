@@ -80,7 +80,8 @@ class RunStore:
     def history(self, key: str) -> list[dict]:
         """Read valid entries, ignoring only an unparseable final line."""
         try:
-            lines = self._path(key).read_bytes().splitlines()
+            raw = self._path(key).read_bytes()
+            lines = raw.splitlines()
         except FileNotFoundError:
             return []
         entries: list[dict] = []
@@ -89,9 +90,9 @@ class RunStore:
             try:
                 entry = json.loads(line)
             except (ValueError, UnicodeDecodeError) as exc:
-                if index == len(lines) - 1:
+                if index == len(lines) - 1 and not raw.endswith(b"\n"):
                     break  # torn tail of a crash mid-write: not yet sealed
-                if _is_seal(lines[index + 1]):
+                if index + 1 < len(lines) and _is_seal(lines[index + 1]):
                     skip_next_seal = True  # a torn line explicitly sealed by a later append
                     continue
                 raise RunStoreCorrupt(f"corrupt journal line for {key}") from exc
