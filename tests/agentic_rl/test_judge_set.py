@@ -173,3 +173,94 @@ def test_set_calibration_refuses(tmp_path, updates, field):
     path = _report(tmp_path, rubric_set, **updates)
     with pytest.raises(JudgeCalibrationRefusal, match=field):
         require_set_calibrated(path, rubric_set, "judge-v1", min_agreement=0.75, min_n=2)
+
+
+def _good_entry(tmp_path, rubric_id="mechanics"):
+    digest = _rubric(tmp_path / f"{rubric_id}.json", rubric_id)
+    return {"rubric_id": rubric_id, "path": f"{rubric_id}.json", "sha256": digest}
+
+
+@pytest.mark.parametrize(
+    ("document", "field"),
+    [
+        ("{not json", "manifest_path"),
+        ([], "document"),
+        ({"rubric_set_id": "", "rubrics": []}, "rubric_set_id"),
+        ({"rubric_set_id": "s", "rubrics": []}, "rubrics"),
+        ({"rubric_set_id": "s", "rubrics": ["x"]}, "rubrics[0]"),
+        ({"rubric_set_id": "s", "rubrics": [{"rubric_id": "a", "path": "a", "sha256": "zz"}]},
+         "rubrics[0].sha256"),
+        ({"rubric_set_id": "s", "rubrics": [{"rubric_id": "a", "path": "a\x00b",
+                                             "sha256": "0" * 64}]}, "rubrics[0].path"),
+    ],
+)  # fmt: skip
+def test_malformed_manifests_are_refused_naming_the_field(tmp_path, document, field):
+    path = tmp_path / "manifest.json"
+    path.write_text(document if isinstance(document, str) else json.dumps(document))
+    with pytest.raises(
+        JudgeParseError, match=f"field '{field.replace('[', '.').replace(']', '.')}"
+    ):
+        RubricSet.load(path)
+
+
+def test_unreadable_and_non_rubric_files_are_refused(tmp_path):
+    (tmp_path / "adir").mkdir()
+    entry = {"rubric_id": "a", "path": "adir", "sha256": "0" * 64}
+    with pytest.raises(JudgeParseError, match="is unreadable"):
+        RubricSet.load(_manifest(tmp_path, [entry]))
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps({"rubric_id": "bad"}))
+    digest = hashlib.sha256(bad.read_bytes()).hexdigest()
+    entry = {"rubric_id": "bad", "path": "bad.json", "sha256": digest}
+    with pytest.raises(JudgeParseError, match="does not load as a Rubric"):
+        RubricSet.load(_manifest(tmp_path, [entry]))
+    good = RubricSet.load(_manifest(tmp_path, [_good_entry(tmp_path)]))
+    assert "mechanics" in good and 3 not in good
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "field"),
+    [
+        ({"rubric_set": "not-a-set"}, "rubric_set"),
+        ({"judge_model": ""}, "judge_model"),
+        ({"min_agreement": float("nan")}, "min_agreement"),
+        ({"min_agreement": True}, "min_agreement"),
+        ({"min_n": -1}, "min_n"),
+    ],
+)
+def test_set_calibration_argument_refusals(tmp_path, kwargs, field):
+    rubric_set = _set(tmp_path)
+    args = {"rubric_set": rubric_set, "judge_model": "judge-v1", "min_agreement": 0.8,
+            "min_n": 1, **kwargs}  # fmt: skip
+    with pytest.raises(JudgeParseError, match=f"field '{field}'"):
+        require_set_calibrated(
+            _report(tmp_path, rubric_set), args.pop("rubric_set"), args.pop("judge_model"), **args
+        )
+
+
+@pytest.mark.parametrize(
+    ("content", "field"),
+    [
+        ("[]", "report.document"),
+        (json.dumps({"rubric_set_id": "physics"}), "report.rubric_set_digest"),
+    ],
+)
+def test_set_calibration_document_refusals(tmp_path, content, field):
+    rubric_set = _set(tmp_path)
+    path = tmp_path / "calibration.json"
+    path.write_text(content)
+    with pytest.raises(JudgeCalibrationRefusal, match=f"field '{field}'"):
+        require_set_calibrated(path, rubric_set, "judge-v1", min_agreement=0.8, min_n=1)
+
+
+@pytest.mark.parametrize(
+    ("updates", "field"),
+    [({"agreement": "high"}, "report.agreement"), ({"n": True}, "report.n")],
+)
+def test_set_calibration_value_type_refusals(tmp_path, updates, field):
+    rubric_set = _set(tmp_path)
+    with pytest.raises(JudgeCalibrationRefusal, match=f"field '{field}'"):
+        require_set_calibrated(
+            _report(tmp_path, rubric_set, **updates), rubric_set, "judge-v1",
+            min_agreement=0.8, min_n=1,
+        )  # fmt: skip

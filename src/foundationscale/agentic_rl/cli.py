@@ -479,7 +479,13 @@ def _build_real_run(config: AgenticRLConfig) -> RolloutHost:
     fleet = EngineFleet(servers=_engine_servers(config))
     scorer = _reward_scorer(config)
     reward: (
-        MusicRewardFn | MathRewardFn | ScienceRewardFn | SweReward | JudgeRewardFn | RoutedRewardFn
+        MusicRewardFn
+        | MathRewardFn
+        | ScienceRewardFn
+        | SweReward
+        | JudgeRewardFn
+        | RubricSetRewardFn
+        | RoutedRewardFn
     )
     if isinstance(scorer, dict):
         reward = RoutedRewardFn(
