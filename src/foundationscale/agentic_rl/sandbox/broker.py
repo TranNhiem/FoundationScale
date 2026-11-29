@@ -32,6 +32,7 @@ import socket
 import socketserver
 import stat
 import threading
+import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -49,13 +50,25 @@ _MAX_REQUEST_BYTES = 4 * 1024 * 1024
 _REPLY_GRACE_S = 60.0
 
 
+# Shared-filesystem blips (2026-11-29: wekafs briefly answered ENOENT for an existing token file)
+# must not end a run that re-reads its token per sandbox: a transient OSError on the stat is
+# retried (the mode check still runs on every read, so a loosened file is still refused).
+_TOKEN_READ_ATTEMPTS = 3
+
+
 def read_token(token_file: str | Path) -> str:
     """The token in ``token_file``; refuse a file other users could read or a blank token."""
     path = Path(token_file)
-    try:
-        mode = path.stat().st_mode
-    except OSError as exc:
-        raise SandboxRefusal(f"token_file: expected a readable file, got {path} ({exc})") from exc
+    for attempt in range(_TOKEN_READ_ATTEMPTS):
+        try:
+            mode = path.stat().st_mode
+            break
+        except OSError as exc:
+            if attempt == _TOKEN_READ_ATTEMPTS - 1:
+                raise SandboxRefusal(
+                    f"token_file: expected a readable file, got {path} ({exc})"
+                ) from exc
+            time.sleep(1.0 + attempt)
     if mode & (stat.S_IRWXG | stat.S_IRWXO):
         raise SandboxRefusal(
             f"token_file: expected mode 0600 (owner only), got {oct(mode & 0o777)} on {path}: "

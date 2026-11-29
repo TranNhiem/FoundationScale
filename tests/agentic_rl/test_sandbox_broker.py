@@ -171,3 +171,24 @@ def test_kill_all_reaches_only_its_own_session(server: tuple[str, int]) -> None:
 def test_a_request_without_a_session_is_refused(server: tuple[str, int]) -> None:
     reply = _raw(server, json.dumps({"token": TOKEN, "op": "kill_all"}).encode() + b"\n")
     assert reply == {"error": "bad request: expected a non-empty session id"}
+
+
+def test_token_read_survives_a_transient_filesystem_blip(tmp_path: Path, monkeypatch) -> None:
+    import foundationscale.agentic_rl.sandbox.broker as broker_mod
+
+    path = tmp_path / "token"
+    path.write_text("abc\n")
+    path.chmod(0o600)
+    real_stat = Path.stat
+    calls = {"n": 0}
+
+    def flaky_stat(self, *a, **k):
+        if self == path and calls["n"] == 0:
+            calls["n"] += 1
+            raise FileNotFoundError("transient ENOENT")
+        return real_stat(self, *a, **k)
+
+    monkeypatch.setattr(Path, "stat", flaky_stat)
+    monkeypatch.setattr(broker_mod.time, "sleep", lambda s: None)
+    assert read_token(path) == "abc"
+    assert calls["n"] == 1
