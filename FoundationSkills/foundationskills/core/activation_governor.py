@@ -7,6 +7,7 @@ from __future__ import annotations
 import datetime as _dt
 import hashlib
 import json
+import threading
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -98,6 +99,7 @@ class Governor:
         self._daily: defaultdict[tuple[str, str], int] = defaultdict(int)
         self._global: defaultdict[str, int] = defaultdict(int)
         self._proposed: defaultdict[str, list[_dt.datetime]] = defaultdict(list)
+        self._lock = threading.Lock()
         self._reload()
 
     def _reload(self) -> None:
@@ -133,6 +135,11 @@ class Governor:
 
     def on_event(self, trigger_id: str, source: str, payload: dict, now: _dt.datetime,
                  condition_holds: bool) -> dict:
+        with self._lock:
+            return self._on_event(trigger_id, source, payload, now, condition_holds)
+
+    def _on_event(self, trigger_id: str, source: str, payload: dict, now: _dt.datetime,
+                  condition_holds: bool) -> dict:
         now_utc = _utc_now(now)
         rec = self._records.get(trigger_id)
         key = payload_key(source, payload)

@@ -77,6 +77,15 @@ def _load_artifact_schema(schema_name: str) -> dict[str, Any]:
     return loaded
 
 
+def _json_object_without_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    obj: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise SchemaError("duplicate JSON object key")
+        obj[key] = value
+    return obj
+
+
 @dataclass(frozen=True)
 class Artifact:
     """A typed payload plus provenance. Immutable and hash-addressable by content."""
@@ -108,10 +117,13 @@ class Artifact:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "Artifact":
+        payload = data["payload"]
+        if not isinstance(payload, dict):
+            raise SchemaError("artifact payload must be a JSON object")
         return cls(
             type=str(data["type"]),
             id=str(data["id"]),
-            payload=dict(data["payload"]),
+            payload=dict(payload),
             provenance=Provenance.from_dict(dict(data["provenance"])),
             schema_version=int(data.get("schema_version", 1)),
         )
@@ -178,7 +190,7 @@ def read_artifact(path: str | Path, expect_type: str | None = None) -> Artifact:
     """Read an artifact, optionally asserting its type and validating its payload."""
     source = Path(path)
     with source.open("r", encoding="utf-8") as handle:
-        raw = json.load(handle)
+        raw = json.load(handle, object_pairs_hook=_json_object_without_duplicates)
     if not isinstance(raw, dict):
         raise SchemaError(f"artifact file {source} is not a JSON object")
     artifact = Artifact.from_dict(raw)

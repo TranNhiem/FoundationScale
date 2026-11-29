@@ -35,9 +35,15 @@ def _key_lines(front: str, key: str) -> list[str]:
         if not pat.match(ln):
             continue
         out, ind = [ln.rstrip()], len(ln) - len(ln.lstrip())
+        pending: list[str] = []
         for nxt in lines[i + 1:]:
-            if not nxt.strip() or len(nxt) - len(nxt.lstrip()) <= ind:
+            if not nxt.strip():
+                pending.append(nxt.rstrip())
+                continue
+            if len(nxt) - len(nxt.lstrip()) <= ind:
                 break
+            out.extend(pending)
+            pending.clear()
             out.append(nxt.rstrip())
         return out
     return []
@@ -68,6 +74,8 @@ def _code_blocks(body: str) -> list[str]:
         else:
             cur.append(ln)
             opened = True
+    if opened:
+        blocks.append("\n".join(cur))
     return blocks
 
 

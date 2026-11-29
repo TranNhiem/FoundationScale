@@ -139,7 +139,4 @@ def skill_pin(name: str, version: str, skill_md: Path | None) -> SkillPin:
     """Hash SKILL.md into the pin; sha None when the path is absent or missing."""
     if skill_md is None or not Path(skill_md).is_file():
         return SkillPin(name=name, version=version, skill_md_sha256=None)
-    try:
-        return SkillPin(name=name, version=version, skill_md_sha256=sha256_file(skill_md))
-    except OSError:
-        return SkillPin(name=name, version=version, skill_md_sha256=None)
+    return SkillPin(name=name, version=version, skill_md_sha256=sha256_file(skill_md))

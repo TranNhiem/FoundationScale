@@ -2,6 +2,7 @@ from __future__ import annotations
 """Governed-harness mutation gate (atlas P15 §11): any diff that touches protected
 code must declare what it changes and which invariants it preserves. Parsing is
 tolerant and check() reports every problem as a string; it never raises."""
+import posixpath
 import re
 from dataclasses import dataclass
 from typing import Iterable
@@ -32,7 +33,7 @@ class ChangeContract:
 def needs_contract(paths: Iterable[str]) -> bool:
     """True when any touched file is protected; tests and .md files are exempt."""
     for path in paths:
-        p = str(path).replace("\\", "/")
+        p = posixpath.normpath(str(path).replace("\\", "/"))
         while p.startswith("./"):
             p = p[2:]
         if "/tests/" in p or p.endswith(".md"):
@@ -97,5 +98,6 @@ def check(message: str, paths: Iterable[str]) -> list[str]:
         if rollback and _HEX_COMMIT.fullmatch(rollback) is None:
             problems.append("Rollback must be a 7-40 char hex commit")
     except Exception:  # defensive: this gate must never crash the harness
+        problems.append("change contract check failed")
         return problems
     return problems
