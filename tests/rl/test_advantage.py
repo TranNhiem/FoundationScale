@@ -673,3 +673,19 @@ def test_centred_advantage_drops_a_group_below_min_group_size() -> None:
     second = result.weights[1][0]
     assert first == pytest.approx(0.5)
     assert second == pytest.approx(-0.5)
+
+
+@pytest.mark.parametrize("value", [0.1, 0.2, 0.7])
+def test_identical_partial_credit_rewards_are_zero_variance_not_unit_z_scores(value: float) -> None:
+    # (0.1, 0.1, 0.1) averages to 0.10000000000000002 in floating point, leaving a ~1e-17 std.
+    # Before the exact-equality guard every sample of that no-signal group was scaled to -1.0.
+    stats = RewardStats.over((value, value, value))
+    assert stats.std == 0.0
+    out = GroupNormalisedAdvantage().compute(
+        prompt_ids=("a", "a", "a", "b", "b", "b"),
+        rewards=(value, value, value, 0.0, 1.0, 0.5),
+        mask=((1,),) * 6,
+    )
+    assert out.used == 3  # the constant group "a" leaves the result
+    assert out.rows == (3, 4, 5)
+    assert all(abs(w[0]) < 2.0 for w in out.weights)

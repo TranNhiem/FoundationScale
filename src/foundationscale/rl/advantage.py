@@ -189,10 +189,14 @@ class RewardStats:
         count = len(cleaned)
         mean = sum(cleaned) / count
         variance = sum((value - mean) ** 2 for value in cleaned) / count
+        # Identical values have ZERO spread by definition. The two-pass formula can still leave a
+        # ~1e-17 residue -- (0.1, 0.1, 0.1) averages to 0.10000000000000002 -- and a caller that
+        # divides by that std turns a no-signal group into +/-1.0 z-scores. Decide it by exact
+        # equality, as SessionGroupAdvantage does, never by a computed std.
         return cls(
             count=count,
             mean=mean,
-            std=math.sqrt(variance),
+            std=0.0 if min(cleaned) == max(cleaned) else math.sqrt(variance),
             minimum=min(cleaned),
             maximum=max(cleaned),
         )
@@ -573,7 +577,9 @@ class GroupNormalisedAdvantage:
             group = [cleaned_rewards[i] for i in indices]
             mean = sum(group) / len(group)
             variance = sum((reward - mean) ** 2 for reward in group) / len(group)
-            std = math.sqrt(variance)
+            # Exact equality, not the computed std: identical rewards can leave a ~1e-17 residue
+            # that would scale every sample of a no-signal group to +/-1.0 (see RewardStats.over).
+            std = 0.0 if min(group) == max(group) else math.sqrt(variance)
             if std == 0.0:
                 # Zero variance means no relative signal anywhere in the
                 # group. The would-be weights are 0.0 by cancellation, which
@@ -1169,7 +1175,7 @@ def _whitened(
         return None
     mean = sum(supervised) / len(supervised)
     variance = sum((weight - mean) ** 2 for weight in supervised) / len(supervised)
-    std = math.sqrt(variance)
+    std = 0.0 if min(supervised) == max(supervised) else math.sqrt(variance)
     if std == 0.0:
         return None
     return [
