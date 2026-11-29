@@ -139,8 +139,15 @@ def test_string_encoded_metadata_as_stored_by_episode_tasks() -> None:
 
 
 def test_smiles_checker_canonical_set_and_stereo() -> None:
-    pytest.importorskip("rdkit")
+    # Never a skip (CI forbids skips): without RDKit the checker must ABSTAIN, which is asserted
+    # here; with RDKit the real canonicalization is exercised below.
+    import importlib.util
+
     reward = ScienceAnswerReward()
+    if importlib.util.find_spec("rdkit") is None:
+        score = reward.score("Answer: CCO", {"checker": "smiles", "answer": "OCC"})
+        assert score.value is None and score.note == "unmeasured:rdkit_unavailable"
+        return
     meta = {"checker": "smiles", "answer": "OCC.CC(=O)O"}
     assert reward.score("Answer: CC(O)=O.CCO", meta).value == 1.0  # reordered + rewritten
     assert reward.score("Answer: CCO", meta).note == "wrong"  # one fragment missing
