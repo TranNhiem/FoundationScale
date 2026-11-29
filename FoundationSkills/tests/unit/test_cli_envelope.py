@@ -65,10 +65,10 @@ def test_pilot_cli_emits_a_valid_envelope_and_causal_chain(tmp_path, monkeypatch
         cwd=str(tmp_path),
         env={"PYTHONPATH": str(ROOT), "PATH": "/usr/bin:/bin"},
     )
-    assert json.loads(proc.stdout) == ["started", "finished", "envelope_written"]
+    assert json.loads(proc.stdout) == ["started", "finished", "envelope_written", "usage_recorded"]
     events = [json.loads(line) for line in Path(envelope["events_ref"]).read_text().splitlines()]
     assert all(e["data"]["run_id"] == envelope["run_id"] for e in events)
-    assert events[-1]["data"]["path"] == str(out)
+    assert [e for e in events if e["kind"] == "envelope_written"][0]["data"]["path"] == str(out)
 
 
 def test_same_envelope_shape_across_pilots(tmp_path, monkeypatch) -> None:
@@ -87,3 +87,26 @@ def test_no_envelope_flag_writes_nothing(tmp_path, monkeypatch) -> None:
     cli.main([*argv, "--workdir", str(tmp_path / "wd")])
     assert not list(tmp_path.rglob("*.events.jsonl"))
     assert cli._ENVELOPE_OUT is None
+
+
+def test_envelope_run_appends_a_usage_record_that_stays_unmeasured_without_gpu_data(
+    tmp_path, monkeypatch
+) -> None:
+    from foundationskills.runtime.usage_ledger import UsageLedger, arm_report
+
+    monkeypatch.chdir(tmp_path)
+    argv = _pilots(tmp_path)["data_engine"]
+    out = tmp_path / "env.json"
+    cli.main(["--envelope", str(out), "--usage-arm", "treatment", *argv, "--workdir", "wd"])
+    records = UsageLedger(tmp_path / "env.json.usage.jsonl").records()
+    assert len(records) == 1
+    record = records[0]
+    envelope = json.loads(out.read_text(encoding="utf-8"))
+    assert (record.run_id, record.arm, record.stage) == (
+        envelope["run_id"],
+        "treatment",
+        "data_engine",
+    )
+    assert record.wall_seconds is not None and record.wall_seconds >= 0
+    assert record.gpus is None and record.tokens_in is None
+    assert arm_report(records, {"gb200": 4.0}, arm="treatment")["status"] == "UNMEASURED"

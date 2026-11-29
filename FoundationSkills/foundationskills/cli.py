@@ -69,6 +69,8 @@ def _execute(skill_name: str, request: dict[str, Any], workdir: str) -> int:
 
 # Set by main() from the global ``--envelope PATH`` flag; read by every _execute-based subcommand.
 _ENVELOPE_OUT: Path | None = None
+# Set by main() from ``--usage-arm``: the release arm a usage record is attributed to.
+_USAGE_ARM = "default"
 
 
 def _execute_with_envelope(
@@ -97,7 +99,11 @@ def _execute_with_envelope(
     started = log.append(
         "started", {"run_id": run_id, "skill": skill_name, "request_sha256": request_sha}
     )
+    import time
+
+    t0 = time.monotonic()
     result = skill.execute(request, SkillContext(workdir=workdir, capabilities=probe()))
+    wall = time.monotonic() - t0
     envelope = build_envelope(result, skill=skill_name, run_id=run_id, events_ref=str(events_path))
     problems = validate_envelope(envelope)
     if problems:
@@ -115,10 +121,48 @@ def _execute_with_envelope(
     tmp.write_text(json.dumps(envelope, indent=2, sort_keys=True), encoding="utf-8")
     tmp.replace(out)
     digest = hashlib.sha256(out.read_bytes()).hexdigest()
-    log.append(
+    written = log.append(
         "envelope_written", {"run_id": run_id, "path": str(out), "sha256": digest}, parent=finished
     )
+    _record_usage(out, run_id, skill_name, wall, result, log, written)
     return result
+
+
+def _record_usage(
+    out: Path, run_id: str, skill_name: str, wall: float, result: Any, log: Any, parent: int
+) -> None:
+    """FSK-platform-09 inc. 2: one UsageRecord per envelope run, in ``<out>.usage.jsonl``.
+
+    Wall time is always measured here; GPUs and tokens are taken from the skill's payload only
+    when it reports them (``usage.gpus`` / ``usage.tokens_in`` / ``usage.tokens_out``), and are
+    otherwise None so the joined economics stay UNMEASURED instead of a fabricated zero.
+    """
+    from foundationskills.runtime.usage_ledger import UsageLedger, UsageRecord
+
+    reported = result.payload.get("usage") if isinstance(result.payload, dict) else None
+    reported = reported if isinstance(reported, dict) else {}
+
+    def _int(key: str) -> int | None:
+        value = reported.get(key)
+        ok = isinstance(value, int) and not isinstance(value, bool) and value >= 0
+        return value if ok else None
+
+    gpu_type = reported.get("gpu_type")
+    record = UsageRecord(
+        run_id=run_id,
+        arm=_USAGE_ARM,
+        stage=skill_name,
+        kind="skill",
+        executor="fskills-cli",
+        gpus=_int("gpus"),
+        wall_seconds=wall,
+        gpu_type=gpu_type if isinstance(gpu_type, str) and gpu_type else None,
+        tokens_in=_int("tokens_in"),
+        tokens_out=_int("tokens_out"),
+    )
+    ledger_path = out.with_name(out.name + ".usage.jsonl")
+    UsageLedger(ledger_path).append(record)
+    log.append("usage_recorded", {"run_id": run_id, "path": str(ledger_path)}, parent=parent)
 
 
 def _cmd_manifest(args: argparse.Namespace) -> int:
@@ -911,6 +955,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="also write the fskills.envelope/1 result envelope (and PATH.events.jsonl) for "
         "skill-running subcommands (data run, plan, vla, serve, merge, compress, emit, eval, ...)",
     )
+    parser.add_argument(
+        "--usage-arm",
+        metavar="NAME",
+        default="default",
+        help="release arm the --envelope run's usage record is attributed to (PATH.usage.jsonl)",
+    )
     sub = parser.add_subparsers(dest="command", required=True, parser_class=_Parser)
 
     p = sub.add_parser("probe", help="probe the installed FoundationScale")
@@ -1374,8 +1424,9 @@ def main(argv: list[str] | None = None) -> int:
         if exc.code is None or exc.code == 0:
             return 0
         return int(exc.code) if isinstance(exc.code, int) else 96
-    global _ENVELOPE_OUT
+    global _ENVELOPE_OUT, _USAGE_ARM
     _ENVELOPE_OUT = Path(args.envelope) if getattr(args, "envelope", None) else None
+    _USAGE_ARM = str(getattr(args, "usage_arm", None) or "default")
     try:
         return int(args.func(args))
     except ConfirmationRequired as exc:
