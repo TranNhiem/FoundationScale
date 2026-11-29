@@ -341,7 +341,7 @@ class HarnessConfig:
     # "gemma4" also switches tool results to Gemma-4's inline layout (harness.gemma4_protocol).
     parser: Literal["qwen_xml", "hermes_json", "gemma4"]
     name: str = "native_tool_loop"
-    tools: Literal["default", "none"] = "default"
+    tools: Literal["default", "default_edit", "none"] = "default"
     # ARL-17 context compaction: "off" (default) | "external" | "policy".
     compaction: str = "off"
     compaction_trigger_tokens: int = 24000
@@ -1081,12 +1081,13 @@ def _build_harness(
         required=False,
         provenance=provenance,
     )
-    if tools not in ("default", "none"):
+    if tools not in ("default", "default_edit", "none"):
         raise AgenticConfigRefusal(
             f"harness.tools: is {_described(tools)}, expected 'default' (advertise the tool "
-            f"registry in the prompt) or 'none' (render prompts without the tool schema)"
+            f"registry in the prompt), 'default_edit' (the same plus the str_replace file-edit "
+            f"tool) or 'none' (render prompts without the tool schema)"
         )
-    tools_mode: Literal["default", "none"] = tools
+    tools_mode: Literal["default", "default_edit", "none"] = tools
     compaction = _resolve_scalar(
         dotted_key="harness.compaction",
         field_name="compaction",

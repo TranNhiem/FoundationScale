@@ -1302,3 +1302,45 @@ def test_advertise_tools_controls_the_rendered_tool_schema(advertise: bool) -> N
     else:
         assert all(t is None for t in tokenizer.seen_tools)
     assert loop.tools  # the registry itself is never emptied
+
+
+def _str_replace_call_text(path: str, old: str, new: str) -> str:
+    def param(name: str, value: str) -> str:
+        return (
+            markup.PARAMETER_OPEN_PREFIX + name + markup.TAG_CLOSE + "\n" + value + "\n"
+            + markup.PARAMETER_CLOSE + "\n"
+        )  # fmt: skip
+
+    return (
+        markup.TOOL_CALL_OPEN + markup.FUNCTION_OPEN_PREFIX + "str_replace"
+        + markup.TAG_CLOSE + "\n"
+        + param("path", path) + param("old_str", old) + param("new_str", new)
+        + markup.FUNCTION_CLOSE + "\n" + markup.TOOL_CALL_CLOSE
+    )  # fmt: skip
+
+
+def test_str_replace_runs_through_the_env_when_the_edit_tool_is_enabled() -> None:
+    from foundationscale.agentic_rl.tools import edit_tools, str_replace_command
+
+    tokenizer = ToyTokenizer()
+    loop = _loop(tokenizer=tokenizer, tools=edit_tools())
+    client = ScriptedClient(
+        [_generation(_str_replace_call_text("a.py", "x = 1", "x = 2")),
+         _generation(_submit_call_text("done"))]
+    )  # fmt: skip
+    env = FakeEnvironment(execute_fn=lambda cmd: _exec_result("edited a.py at line 1\n"))
+    outcome = _run(loop, _task(), client, env, _budget())
+    assert outcome.termination is Termination.STOP
+    assert env.commands == [str_replace_command("a.py", "x = 1", "x = 2")]
+
+
+def test_str_replace_is_not_executable_with_the_default_tools() -> None:
+    tokenizer = ToyTokenizer()
+    loop = _loop(tokenizer=tokenizer)
+    client = ScriptedClient(
+        [_generation(_str_replace_call_text("a.py", "x = 1", "x = 2")),
+         _generation(_submit_call_text("done"))]
+    )  # fmt: skip
+    env = FakeEnvironment(execute_fn=lambda cmd: _exec_result(""))
+    _run(loop, _task(), client, env, _budget())
+    assert env.commands == []  # unknown tool: reported to the model, never executed

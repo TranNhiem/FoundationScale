@@ -89,6 +89,7 @@ from foundationscale.agentic_rl.tools import (
     QwenXmlToolCallParser,
     ToolCallParser,
     default_tools,
+    edit_tools,
 )
 from foundationscale.agentic_rl.weight_sync import DiskWeightSync
 from foundationscale.rl.trainer import RLTrainConfig, RLTrainer, TrainerRefusal
@@ -370,7 +371,7 @@ def _build_non_gpu_objects(config: AgenticRLConfig) -> dict[str, Any]:
     and the task pool. Raises the plane's own named ``ValueError``-rooted
     refusals on a bad declaration; never imports torch or transformers.
     """
-    tools = default_tools()
+    tools = edit_tools() if config.harness.tools == "default_edit" else default_tools()
     parser = _make_parser(config.harness.parser)
     sampling = _sampling_params(config)
     budget = _episode_budget(config)
@@ -430,11 +431,11 @@ def _build_real_run(config: AgenticRLConfig) -> RolloutHost:
     # lacks the protocol's marker tokens rather than dropping every tool result.
     inline = gemma4_inline_from_hf(tokenizer) if config.harness.parser == "gemma4" else None
     harness = NativeToolLoop(
-        tools=default_tools(),
+        tools=edit_tools() if config.harness.tools == "default_edit" else default_tools(),
         parser=_make_parser(config.harness.parser),
         tokenizer=chat_tokenizer,
         sampling=_sampling_params(config),
-        advertise_tools=config.harness.tools == "default",
+        advertise_tools=config.harness.tools in ("default", "default_edit"),
         inline_observations=inline,
         compaction=(
             None

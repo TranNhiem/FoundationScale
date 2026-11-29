@@ -514,3 +514,74 @@ def default_tools() -> dict[str, ToolSpec]:
             required=("answer",),
         ),
     }
+
+
+STR_REPLACE_TOOL = ToolSpec(
+    name="str_replace",
+    description=(
+        "Edit a file in place: replace the ONE exact occurrence of old_str with new_str. "
+        "old_str must match exactly once (include enough surrounding lines to make it unique); "
+        "an empty old_str with a missing path creates the file with new_str. Prefer this to "
+        "rewriting whole files with cat/heredocs: it costs only the changed lines."
+    ),
+    parameters={
+        "type": "object",
+        "properties": {
+            "path": {"type": "string", "description": "Absolute or workdir-relative file path."},
+            "old_str": {"type": "string", "description": "Exact text to replace (unique)."},
+            "new_str": {"type": "string", "description": "Replacement text."},
+        },
+        "additionalProperties": False,
+    },
+    required=("path", "old_str", "new_str"),
+)
+
+
+def edit_tools() -> dict[str, ToolSpec]:
+    """``default_tools()`` plus ``str_replace`` (opt-in via ``harness.tools = "default_edit"``)."""
+    return {**default_tools(), "str_replace": STR_REPLACE_TOOL}
+
+
+_STR_REPLACE_SCRIPT = """import base64, os, sys
+p, o, n = (base64.b64decode(a).decode("utf-8") for a in sys.argv[1:4])
+if not os.path.exists(p):
+    if o:
+        sys.exit(f"error: {p} does not exist (use an empty old_str to create it)")
+    d = os.path.dirname(p)
+    if d:
+        os.makedirs(d, exist_ok=True)
+    open(p, "w", encoding="utf-8").write(n)
+    print(f"created {p} ({n.count(chr(10)) + 1} lines)")
+    sys.exit(0)
+s = open(p, encoding="utf-8", errors="surrogateescape").read()
+c = s.count(o) if o else 0
+if c != 1:
+    sys.exit(f"error: old_str matches {c} times in {p}; it must match exactly once")
+i = s.index(o)
+s = s[:i] + n + s[i + len(o):]
+open(p, "w", encoding="utf-8", errors="surrogateescape").write(s)
+line = s[:i].count(chr(10)) + 1
+print(f"edited {p} at line {line}")
+lines = s.splitlines()
+for k in range(max(0, line - 3), min(len(lines), line + n.count(chr(10)) + 2)):
+    print(f"{k + 1:6d}  {lines[k]}")
+"""
+
+
+def str_replace_command(path: str, old_str: str, new_str: str) -> str:
+    """The shell command that performs one ``str_replace`` call inside the sandbox.
+
+    Arguments travel base64-encoded, so no quoting in the model's text can break or inject into
+    the command; the script refuses an ``old_str`` that matches zero or several times.
+    """
+    import base64
+    import shlex
+
+    def enc(v: str) -> str:
+        return base64.b64encode(v.encode("utf-8")).decode("ascii")
+
+    script = base64.b64encode(_STR_REPLACE_SCRIPT.encode("utf-8")).decode("ascii")
+    return (
+        f"python3 -c \"import base64;exec(base64.b64decode('{script}'))\" "
+        f"{shlex.quote(enc(path))} {shlex.quote(enc(old_str))} {shlex.quote(enc(new_str))}"
+    )

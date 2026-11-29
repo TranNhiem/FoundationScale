@@ -50,6 +50,7 @@ from foundationscale.agentic_rl.tools import (
     ParsedCall,
     ToolCallParser,
     ToolSpec,
+    str_replace_command,
     validate_call,
 )
 
@@ -134,7 +135,11 @@ def _format_exec_result(name: str, result: ExecResult) -> str:
     return "\n".join(lines)
 
 
-_MANDATORY_ARGUMENTS: Mapping[str, str] = {"submit": "answer", "bash": "command"}
+_MANDATORY_ARGUMENTS: Mapping[str, str] = {
+    "submit": "answer",
+    "bash": "command",
+    "str_replace": "path",
+}
 
 
 def _missing_mandatory_argument(call: ParsedCall) -> str | None:
@@ -679,8 +684,17 @@ class NativeToolLoop(HarnessAdapter):
                 if tc.parse_error is not None:
                     observation_parts.append(f"[{pc.name or '<unknown>'}] error: {tc.parse_error}")
                     continue
-                if pc.name == "bash":
-                    command = pc.arguments["command"] if pc.arguments is not None else ""
+                if pc.name in ("bash", "str_replace"):
+                    args = pc.arguments or {}
+                    command = (
+                        args.get("command", "")
+                        if pc.name == "bash"
+                        else str_replace_command(
+                            str(args.get("path", "")),
+                            str(args.get("old_str", "")),
+                            str(args.get("new_str", "")),
+                        )
+                    )
                     if observer is not None:
                         observer.tool_started(gen_index, call_index, pc.name)
                     try:
