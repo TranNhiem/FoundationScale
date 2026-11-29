@@ -399,9 +399,10 @@ PENDING_ENROLMENT: dict[str, str] = {
         "flipped estimator or percentile index would be caught."
     ),
     "src/foundationscale/agentic_rl/host_tools.py": (
-        "hidden-state world tools (engine tool_env executed in the trainer, world rebuilt from task "
-        "metadata, no bash in world runs): line-covered by tests/agentic_rl/test_host_tools.py, but "
-        "no mutation row yet proves a leaked world spec would be caught."
+        "hidden-state world tools (engine tool_env executed in the trainer, world rebuilt "
+        "from task metadata, no bash in world runs): line-covered by "
+        "tests/agentic_rl/test_host_tools.py, but no mutation row yet proves a leaked world "
+        "spec would be caught."
     ),
     "src/foundationscale/agentic_rl/media.py": (
         "MM-1a media contract (content-addressed ImageRef, MediaBundle schema v1, byte-level "
