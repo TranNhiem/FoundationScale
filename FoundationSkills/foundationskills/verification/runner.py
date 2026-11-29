@@ -91,6 +91,9 @@ def _text(value: object) -> str:
     return str(value)
 
 
+_CHILD_STDOUT_LIMIT = 1 << 20  # bytes of child stdout read for JSON parsing (1 MiB)
+
+
 def verify_run(
     skill_name: str,
     request: dict[str, Any],
@@ -142,7 +145,8 @@ def verify_run(
                 target.write_text(text, encoding="utf-8")
             with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
                 proc = subprocess.run(
-                    [python, "-m", "foundationskills.verification._child", skill_name, str(workdir)],
+                    [python, "-m", "foundationskills.verification._child", skill_name,
+                     str(workdir)],
                     cwd=workdir,
                     timeout=timeout_s,
                     stdout=stdout_file,
@@ -152,7 +156,11 @@ def verify_run(
                     env=_child_env(),
                 )
                 stdout_file.seek(0)
-                proc_stdout = stdout_file.read(20001).decode("utf-8", errors="replace")
+                # Parse from a bounded but generous window (the child's JSON can exceed the 20 kB
+                # kept as raw evidence); anything larger is refused below as unparseable, never
+                # truncated into a different document.
+                head = stdout_file.read(_CHILD_STDOUT_LIMIT)
+                proc_stdout = head.decode("utf-8", errors="replace")
                 stderr_file.seek(0)
                 proc_stderr = stderr_file.read(20001).decode("utf-8", errors="replace")
         except subprocess.TimeoutExpired as exc:

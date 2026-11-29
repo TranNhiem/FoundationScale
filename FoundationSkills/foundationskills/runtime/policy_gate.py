@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fcntl
 import hmac
 import json
 import math
@@ -129,7 +130,12 @@ class BudgetController:
         request = _number(gpu_hours)
         if request is None or request < 0:
             return False
-        with self._reserve_lock:
+        # Thread lock for this process + flock on a sidecar file for every other process sharing the
+        # budget: the read-check-write below must be one critical section or two reservations can
+        # both see the same remaining budget and overspend it.
+        self.root.mkdir(parents=True, exist_ok=True)
+        with self._reserve_lock, (self.root / "budget.lock").open("a") as lock_file:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
             state = self._read_state()
             if state is None:
                 return False
