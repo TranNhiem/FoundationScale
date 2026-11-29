@@ -244,3 +244,94 @@ def test_engine_checker_refusals_and_unavailable_engine(monkeypatch: pytest.Monk
     monkeypatch.setitem(sys.modules, "aidef", None)  # import aidef -> ImportError
     gone = reward.score("Final answer: 1", base)
     assert gone.value is None and gone.note == "unmeasured:engine_unavailable"
+
+
+def _fake_rdkit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A stand-in rdkit: lowercased, sorted fragments as the 'canonical' form; 'BAD' fails to
+    parse and 'EMPTY' has no atoms -- enough to drive the smiles checker's own logic."""
+    import sys
+    import types
+
+    class Atom:
+        def SetAtomMapNum(self, n: int) -> None:  # noqa: N802 -- rdkit's API name
+            pass
+
+    class Mol:
+        def __init__(self, text: str) -> None:
+            self.text = text
+
+        def GetNumAtoms(self) -> int:  # noqa: N802
+            return 0 if self.text == "EMPTY" else len(self.text)
+
+        def GetAtoms(self) -> list[Atom]:  # noqa: N802
+            return [Atom()]
+
+    chem = types.ModuleType("rdkit.Chem")
+    chem.MolFromSmiles = lambda s: None if s == "BAD" else Mol(s)  # type: ignore[attr-defined]
+    chem.MolToSmiles = lambda m, isomericSmiles=True: ".".join(  # type: ignore[attr-defined]
+        sorted(p.lower() for p in m.text.split("."))
+    )
+    logger = types.ModuleType("rdkit.RDLogger")
+    logger.DisableLog = lambda name: None  # type: ignore[attr-defined]
+    rdkit = types.ModuleType("rdkit")
+    rdkit.Chem = chem  # type: ignore[attr-defined]
+    rdkit.RDLogger = logger  # type: ignore[attr-defined]
+    for name, mod in (("rdkit", rdkit), ("rdkit.Chem", chem), ("rdkit.RDLogger", logger)):
+        monkeypatch.setitem(sys.modules, name, mod)
+
+
+def test_smiles_checker_logic_with_a_stand_in_rdkit(monkeypatch: pytest.MonkeyPatch) -> None:
+    _fake_rdkit(monkeypatch)
+    r = ScienceAnswerReward()
+    meta = {"checker": "smiles", "answer": "OCC.CC(=O)O"}
+    assert r.score("Answer: CC(=O)O.OCC", meta).value == 1.0  # fragment order is irrelevant
+    assert r.score("Answer: OCC", meta).note == "wrong"
+    assert r.score("Answer: BAD", meta).note == "invalid_smiles"
+    assert r.score("Answer: EMPTY", meta).note == "invalid_smiles"
+    assert r.score("Answer: OCC", {"checker": "smiles", "answer": "BAD"}).note.startswith(
+        "bad_task:answer"
+    )
+    assert r.score("Answer: OCC", {"checker": "smiles", "answer": "  "}).note.startswith(
+        "bad_task:answer"
+    )
+
+
+def test_remaining_edge_branches(monkeypatch: pytest.MonkeyPatch) -> None:
+    r = ScienceAnswerReward()
+    assert r.score("Answer: ((yes))", {"checker": "label", "answer": "yes"}).value == 1.0
+    assert r.score("Answer: the", {"checker": "span_f1", "answers": '["a"]'}).value == 1.0
+    assert r.score("Answer: 1", {"checker": "label", "answer": "1"}).value == 1.0
+    assert r.score("Answer: x", {"checker": "label", "answer": 3}).note.startswith(  # type: ignore[dict-item]
+        "bad_task:answer"
+    )
+    huge = {"checker": "numeric", "answer": 10**400}
+    assert r.score("Answer: 1", huge).note.startswith("bad_task:answer")  # type: ignore[arg-type]
+    for bad in ("inf", "abc"):
+        assert r.score("Answer: 1", {"checker": "numeric", "answer": bad}).note.startswith(
+            "bad_task:answer"
+        )
+    neg = {"checker": "numeric", "answer": "1", "abs_tol": "-1"}
+    assert r.score("Answer: 1", neg).note.startswith("bad_task:abs_tol")
+    _fake_engine(monkeypatch, {"x@v1": lambda o, g, **c: 1.0})
+    eng = {"checker": "engine", "verifier": "x@v1", "gold": "1"}
+    assert r.score("Final answer: 1", {**eng, "gold": 7}).note.startswith("bad_task:gold")  # type: ignore[dict-item]
+    assert r.score("Final answer: 1", {**eng, "verifier_cfg": "{not"}).note.startswith(
+        "bad_task:verifier_cfg"
+    )
+    assert r.score("x" * 9000, eng).note == "too_long"
+
+    from collections.abc import Iterator, Mapping
+
+    class Exploding(Mapping[str, str]):
+        def __getitem__(self, key: str) -> str:
+            raise RuntimeError("boom")
+
+        def __iter__(self) -> Iterator[str]:
+            raise RuntimeError("boom")
+
+        def __len__(self) -> int:
+            return 1
+
+    assert r.score("Answer: 1", Exploding()).note == (
+        "bad_task:metadata: could not score (RuntimeError)"
+    )
