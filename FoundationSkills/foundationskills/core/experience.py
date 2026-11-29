@@ -6,10 +6,12 @@ Reads are ADVISORY ONLY: nothing returned here may ever feed a verdict — warn 
 A REFUSED outcome never writes into a skill workdir; REFUSED rows go only to the
 shared experience dir, so skill workdirs stay untouched. All I/O is best-effort."""
 
+import fcntl
 import getpass
 import json
 import os
 import socket
+import stat
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -98,24 +100,78 @@ def outcome_row(skill, version, request, verdict: str, rule_ids, *, now=None) ->
 
 
 def record(workdir, refused: bool, row: dict) -> bool:
+    fd = None
+    lock_fd = None
+    target = None
+    quarantine = False
     try:
         shared = shared_dir()
         # REFUSED never writes into a skill workdir: shared dir only.
-        if refused:
+        if refused or row.get("verdict") == "REFUSED":
             target = shared / FILENAME if shared else None
         else:
             target = bank_path(workdir)
         if target is None:
             return False
+        no_follow = getattr(os, "O_NOFOLLOW", 0)
+        if not no_follow:
+            return False
+        payload = (json.dumps(row, sort_keys=True) + "\n").encode("utf-8")
         os.makedirs(str(target.parent), exist_ok=True)
-        fd = os.open(str(target), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+        lock_path = target.with_name(target.name + ".lock")
+        lock_fd = os.open(
+            str(lock_path), os.O_WRONLY | os.O_CREAT | no_follow, 0o644
+        )
+        if not stat.S_ISREG(os.fstat(lock_fd).st_mode):
+            return False
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        fd = os.open(
+            str(target), os.O_WRONLY | os.O_APPEND | os.O_CREAT | no_follow, 0o644
+        )
+        file_stat = os.fstat(fd)
+        if not stat.S_ISREG(file_stat.st_mode):
+            return False
+        original_size = file_stat.st_size
         try:
-            os.write(fd, (json.dumps(row, sort_keys=True) + "\n").encode("utf-8"))
-        finally:
-            os.close(fd)
+            offset = 0
+            while offset < len(payload):
+                written = os.write(fd, payload[offset:])
+                if written <= 0 or written > len(payload) - offset:
+                    raise OSError("invalid write count")
+                offset += written
+        except Exception:
+            try:
+                os.ftruncate(fd, original_size)
+            except Exception:
+                quarantine = True
+            return False
         return True
     except Exception:
         return False
+    finally:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except Exception:
+                pass
+        if quarantine and target is not None:
+            try:
+                quarantined = target.with_name(
+                    f"{target.name}.quarantine-{uuid.uuid4().hex}"
+                )
+                # Atomic rename quarantines the damaged file and retains its mode.
+                os.replace(str(target), str(quarantined))
+            except Exception:
+                pass
+        if lock_fd is not None:
+            try:
+                fcntl.flock(lock_fd, fcntl.LOCK_UN)
+            except Exception:
+                pass
+            try:
+                os.close(lock_fd)
+            except Exception:
+                pass
 
 
 def read(path, *, now=None) -> list[dict]:

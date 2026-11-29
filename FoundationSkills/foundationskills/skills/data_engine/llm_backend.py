@@ -354,7 +354,7 @@ class OpenAICompatibleBackend:
 
     @staticmethod
     def _parse_body(payload: bytes) -> LLMResponse:
-        body = json.loads(payload.decode('utf-8', errors='replace'))
+        body = json.loads(payload.decode('utf-8', errors='strict'))
         if not isinstance(body, Mapping):
             raise ValueError('response is not a JSON object')
         choices = body.get('choices')
@@ -479,11 +479,35 @@ class CachedBackend:
     def _response_from_json(value: Any) -> LLMResponse | None:
         if not isinstance(value, Mapping):
             return None
+        required = {
+            'content',
+            'finish_reason',
+            'prompt_tokens',
+            'completion_tokens',
+            'error',
+        }
+        if not required.issubset(value):
+            return None
+        content = value['content']
+        finish_reason = value['finish_reason']
+        if content is not None and not isinstance(content, str):
+            return None
+        if finish_reason is not None and not isinstance(finish_reason, str):
+            return None
+        if value['error'] is not None:
+            return None
+        prompt_tokens = value['prompt_tokens']
+        completion_tokens = value['completion_tokens']
+        if any(
+            isinstance(tokens, bool) or not isinstance(tokens, int) or tokens < 0
+            for tokens in (prompt_tokens, completion_tokens)
+        ):
+            return None
         return LLMResponse(
-            content=_optional_text(value.get('content')),
-            finish_reason=_optional_text(value.get('finish_reason')),
-            prompt_tokens=_token_count(value.get('prompt_tokens')),
-            completion_tokens=_token_count(value.get('completion_tokens')),
+            content=content,
+            finish_reason=finish_reason,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
             cache_hit=True,
             error=None,
         )

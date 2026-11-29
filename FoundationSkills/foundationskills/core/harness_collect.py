@@ -64,8 +64,11 @@ def collect(spec: dict[str, Any], provenance: Provenance, pool_registry: Path = 
         pool_entries=tuple(sorted({str(e) for e in spec.get("pool_entries") or ()})),
         substrate_image=image,
         seed=seed if isinstance(seed, int) and not isinstance(seed, bool) else None,
-        reset_semantics=("fresh process per launch; outputs to a new location that is never overwritten: " + str(out_dir))
-        if out_dir else "fresh process per launch",
+        reset_semantics=(
+            "fresh process per launch; output location freshness and non-overwrite are unmeasured"
+            if out_dir
+            else "fresh process per launch"
+        ),
         workspace_snapshot=f"cwd={spec.get('cwd')}; output_dir={out_dir}",
         interpreter_sha256=exe_sha,
     )
@@ -73,7 +76,5 @@ def collect(spec: dict[str, Any], provenance: Provenance, pool_registry: Path = 
 
 
 def attach(spec: dict[str, Any], provenance: Provenance) -> dict[str, Any]:
-    """A copy of ``spec`` carrying a valid ``harness_manifest`` (an existing valid one is kept as is)."""
-    if "harness_manifest" in spec and not validate_manifest(spec["harness_manifest"]):
-        return dict(spec)
+    """A copy of ``spec`` carrying a freshly collected manifest bound to the current launch inputs."""
     return {**spec, "harness_manifest": collect(spec, provenance)}

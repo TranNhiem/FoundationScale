@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import abc
+import math
 import re
 from enum import Enum
 from dataclasses import dataclass, field, replace
@@ -271,9 +272,11 @@ class BaseSkill(abc.ABC):
         from foundationskills.core import ledger
 
         start = time.perf_counter()
-        result = self._execute_core(request, ctx)
+        budget_error = self._budget_error()
+        result = self._refused(budget_error) if budget_error is not None else self._execute_core(request, ctx)
         wall_ms = round((time.perf_counter() - start) * 1000, 3)
-        result = self._enforce_budget(result, wall_ms)
+        if budget_error is None:
+            result = self._enforce_budget(result, wall_ms)
         try:
             ledger.append_skill_row(ctx.workdir, result.status is Status.REFUSED, ledger.record(
                 "skill", self.name, self.version, verdict=result.status.value, exit_code=result.exit_code,
@@ -291,6 +294,25 @@ class BaseSkill(abc.ABC):
         except Exception:  # noqa: BLE001
             pass
         return result
+
+    def _budget_error(self) -> str | None:
+        """Reject invalid hard-budget configuration before any skill hook can execute."""
+        budgets = self.budgets or {}
+        unknown = sorted(set(budgets) - {"wall_clock_ms"})
+        if unknown:
+            return (f"invalid hard budgets for {self.name}: unsupported keys {', '.join(unknown)}; "
+                    "only wall_clock_ms is supported")
+        if "wall_clock_ms" not in budgets:
+            return None
+        limit = budgets["wall_clock_ms"]
+        try:
+            valid = (not isinstance(limit, bool) and isinstance(limit, (int, float))
+                     and math.isfinite(limit) and limit > 0)
+        except (OverflowError, TypeError, ValueError):
+            valid = False
+        if not valid:
+            return f"invalid hard budget for {self.name}: wall_clock_ms must be a positive finite number"
+        return None
 
     def _enforce_budget(self, result: SkillResult, wall_ms: float) -> SkillResult:
         """C4.2: a declared budget breached by a measured counter adds CORE-BUDGET; a breached PASS becomes RED."""

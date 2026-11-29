@@ -18,10 +18,12 @@ worker did not measure (CP-HO-003), the instrument is not certified (CP-HO-001) 
 
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Callable
 
@@ -47,25 +49,58 @@ DEFERRED = "gptq, awq, nvfp4, mxfp4, fp8, modelopt, llm-compressor, kv-cache qua
 _STATUS = {"PASS": Status.PASS, "RED": Status.RED, "UNMEASURED": Status.UNMEASURED}
 
 
+def _replace_preserving_mode(source: Path, target: Path) -> None:
+    """Atomically replace target without changing its mode when it already exists."""
+    try:
+        mode = target.stat().st_mode & 0o7777
+    except FileNotFoundError:
+        mode = None
+    if mode is not None:
+        source.chmod(mode)
+    source.replace(target)
+
+
 def _subprocess_preflight(argv: list[str], timeout_s: int) -> tuple[int, dict[str, Any] | None]:
     """Run preflight.py under the worker's env (PYTHONNOUSERSITE=1); return (exit code, cap.json report or None).
 
     The artifact root is created first (preflight measures its free disk and crashes on a missing directory), and the
-    full unfiltered output lands in ``preflight.log`` beside ``cap.json``: a grepped tail is never evidence.
+    full unfiltered output lands in ``preflight.log`` beside ``cap.json``: a grepped tail is never evidence. Each run
+    writes a unique private report, so an existing or concurrent invocation's cap.json cannot become its evidence.
     """
     cap = Path(argv[argv.index("--out") + 1])
     cap.parent.mkdir(parents=True, exist_ok=True)
+    argv = list(argv)
     env = {**os.environ, **WORKER_ENV}
-    try:
-        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout_s, check=False, env=env)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        (cap.parent / "preflight.log").write_text(f"preflight did not run: {exc!r}\n", encoding="utf-8")
-        return 2, None
-    (cap.parent / "preflight.log").write_text(proc.stdout + "\n--- stderr ---\n" + proc.stderr, encoding="utf-8")
-    try:
-        return proc.returncode, json.loads(cap.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return proc.returncode, None
+    with tempfile.TemporaryDirectory(prefix=f".{cap.name}.", dir=cap.parent) as private:
+        private_root = Path(private)
+        private_cap = private_root / cap.name
+        private_log = private_root / "preflight.log"
+        argv[argv.index("--out") + 1] = str(private_cap)
+        report = None
+        completed = False
+        try:
+            proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout_s, check=False, env=env)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            code = 2
+            private_log.write_text(f"preflight did not run: {exc!r}\n", encoding="utf-8")
+        else:
+            code = proc.returncode
+            completed = True
+            private_log.write_text(proc.stdout + "\n--- stderr ---\n" + proc.stderr, encoding="utf-8")
+            try:
+                report = json.loads(private_cap.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                report = None
+        lock_path = cap.parent / f".{cap.name}.lock"
+        with lock_path.open("a+b") as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+            try:
+                _replace_preserving_mode(private_log, cap.parent / "preflight.log")
+                if completed and private_cap.is_file():
+                    _replace_preserving_mode(private_cap, cap)
+            finally:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+        return code, report
 
 
 class CompressionSkill(BaseSkill):
@@ -212,17 +247,31 @@ class CompressionSkill(BaseSkill):
         argv = preflight_argv(request["model"], request["artifact_root"], int(request.get("bits") or 4),
                               str(request.get("python") or sys.executable))
         code, cap = self.preflight_runner(argv, 900)
-        checks = (cap or {}).get("checks") or []
-        payload = {"preflight_exit": code, "overall": (cap or {}).get("overall"), "cap": argv[argv.index("--out") + 1]}
+        report = cap if isinstance(cap, dict) else {}
+        raw_checks = report.get("checks")
+        checks = raw_checks if isinstance(raw_checks, list) else []
+        overall = report.get("overall")
+        payload = {"preflight_exit": code, "overall": overall, "cap": argv[argv.index("--out") + 1]}
         stamp = make_provenance(self.name, self.version, {"model": request["model"], "preflight_exit": code})
         if code == 1:
-            failed = [c.get("name") for c in checks if c.get("status") == "FAIL"]
+            failed = [c.get("name") for c in checks if isinstance(c, dict) and c.get("status") == "FAIL"]
             return self._refused(f"preflight FAIL: {failed}", (self.finding(
                 "CP-IN-002", f"preflight.py exited 1; failing checks: {failed}", payload,
                 "fix the host/toolchain the failing checks name, then re-run check"),))
-        unknown = [c.get("name") for c in checks if c.get("status") == "UNKN"]
-        if code != 0 or cap is None or unknown:
-            why = f"unevaluated checks {unknown}" if unknown and code == 0 else f"PROBE_ERROR (exit {code})"
+        unknown = [c.get("name") for c in checks if isinstance(c, dict) and c.get("status") == "UNKN"]
+        well_formed = (
+            isinstance(cap, dict) and isinstance(raw_checks, list) and bool(checks)
+            and all(isinstance(c, dict) and isinstance(c.get("name"), str) and bool(c.get("name"))
+                    and c.get("status") in {"PASS", "FAIL", "UNKN"} for c in checks)
+        )
+        pass_report = well_formed and overall == "PASS" and all(c.get("status") == "PASS" for c in checks)
+        if code != 0 or not pass_report:
+            if unknown and code == 0:
+                why = f"unevaluated checks {unknown}"
+            elif code != 0 or cap is None:
+                why = f"PROBE_ERROR (exit {code})"
+            else:
+                why = "invalid or inconsistent cap.json (need overall PASS with named PASS checks)"
             return SkillResult(Status.UNMEASURED, payload, findings=(self.finding(
                 "CP-HO-010", f"preflight could not tell: {why}", payload,
                 "read the FULL preflight log, fix the probe, re-run check"),), provenance=stamp)
