@@ -398,6 +398,12 @@ PENDING_ENROLMENT: dict[str, str] = {
         "line-covered by tests/agentic_rl/test_eval_stats.py, but no mutation row yet proves a "
         "flipped estimator or percentile index would be caught."
     ),
+    "src/foundationscale/agentic_rl/engines/chat_media.py": (
+        "MM-1b chat-route generation (images via /v1/chat/completions, returned "
+        "prompt_token_ids must equal the trainer's, logprob/token alignment): line-covered by "
+        "tests/agentic_rl/test_chat_media.py, but no mutation row yet proves a dropped id "
+        "check would be caught."
+    ),
     "src/foundationscale/agentic_rl/host_tools.py": (
         "hidden-state world tools (engine tool_env executed in the trainer, world rebuilt "
         "from task metadata, no bash in world runs): line-covered by "
