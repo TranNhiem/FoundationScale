@@ -1,0 +1,16 @@
+{
+  "kind": "malformed",
+  "request": {
+    "claims": [
+      {
+        "id": "c-malformed",
+        "claim": "A malformed pointer must not be treated as evidence",
+        "asserted_status": "PASS",
+        "evidence": "just-trust-me"
+      }
+    ],
+    "artifact_id": "mu-malformed"
+  },
+  "expected_status": "UNMEASURED",
+  "why": "The evidence string is not a resolvable <artifact path>#<json field> pointer. The resolution error is caught, MU-IN-002 is recorded, and the claim is emitted UNMEASURED; the skill's valid-input exit contract therefore produces UNMEASURED 95, not a crash or PASS."
+}

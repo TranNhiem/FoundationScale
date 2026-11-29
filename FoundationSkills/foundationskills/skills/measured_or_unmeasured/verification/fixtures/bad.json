@@ -1,0 +1,16 @@
+{
+  "kind": "bad",
+  "request": {
+    "claims": [
+      {
+        "id": "c-bad",
+        "claim": "The run improved the measured benchmark score",
+        "asserted_status": "PASS",
+        "evidence": "request.json#absent_measurement"
+      }
+    ],
+    "artifact_id": "mu-bad"
+  },
+  "expected_status": "UNMEASURED",
+  "why": "The pointer is syntactically structured but names no measured field in the on-disk request document. Resolution fails, MU-IN-002 fires, and the claim is demoted; worst over the rewritten claims is UNMEASURED 95 rather than the asserted PASS."
+}

@@ -1,0 +1,10 @@
+{
+  "kind": "stale",
+  "request": {
+    "launch_spec": "/nonexistent/stale-spec.json",
+    "user_plan_hash": "deadbeef",
+    "submit": false
+  },
+  "expected_status": "REFUSED",
+  "why": "A previously obtained or placeholder token is not reusable evidence: confirmation is computed from the spec as read now. This stale spec path is unreadable and deadbeef is not a matching plan hash, so confirm_before_launch cannot PASS and FL-IN-002 returns REFUSED 96 before _LAUNCH. Setting submit false therefore cannot cause a local execution."
+}

@@ -1,0 +1,16 @@
+{
+  "kind": "null",
+  "request": {
+    "claims": [
+      {
+        "id": "c-null",
+        "claim": "A null pointer is not measured evidence",
+        "measured": true,
+        "evidence": null
+      }
+    ],
+    "artifact_id": "mu-null"
+  },
+  "expected_status": "UNMEASURED",
+  "why": "measured: true asserts a measured result, while an explicit null evidence value is still pointer is None in _rewrite. MU-IN-001 fires and the claim is demoted, producing UNMEASURED 95 rather than treating the boolean assertion as evidence."
+}

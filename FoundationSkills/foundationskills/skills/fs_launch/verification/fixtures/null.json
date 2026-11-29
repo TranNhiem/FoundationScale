@@ -1,0 +1,9 @@
+{
+  "kind": "null",
+  "request": {
+    "launch_spec": null,
+    "user_plan_hash": "deadbeef"
+  },
+  "expected_status": "REFUSED",
+  "why": "A null launch_spec does not satisfy the required string type in input_schema. Validation must refuse the request before run(), with REFUSED 96 and no confirmation, launch, scheduler submission, or launch_record."
+}

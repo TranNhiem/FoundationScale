@@ -1,0 +1,4 @@
+{
+  "kind": "good",
+  "not_applicable": "fs_launch has no provably side-effect-free path that reaches PASS. PASS requires a readable spec, a matching user_plan_hash, and a passing composed confirmation, after which run() always calls _LAUNCH: submit true submits to the scheduler, while submit false executes locally and waits. It then writes a launch_record. A real PASS fixture would therefore necessarily attempt a launch, so the safe verification pilot cannot provide one."
+}

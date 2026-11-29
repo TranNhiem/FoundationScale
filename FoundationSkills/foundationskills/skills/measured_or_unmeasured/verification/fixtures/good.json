@@ -1,0 +1,16 @@
+{
+  "kind": "good",
+  "request": {
+    "claims": [
+      {
+        "id": "c-good",
+        "claim": "The input claim set is recorded as measured JSON on disk",
+        "asserted_status": "PASS",
+        "evidence": "request.json#claims"
+      }
+    ],
+    "artifact_id": "mu-good"
+  },
+  "expected_status": "PASS",
+  "why": "The runner writes request.json into the fresh workdir before execution, and its top-level claims field exists. The pointer therefore resolves, the sole claim is rewritten as MEASURED without a demotion finding, and worst over the claims is PASS 0; the corrected claim set is still sealed as an artifact."
+}

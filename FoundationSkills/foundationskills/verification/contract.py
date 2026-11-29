@@ -98,8 +98,16 @@ class RawVerdict:
             raise ValueError("PASS requires executed evidence and successful postconditions")
 
     def authorizes(self) -> bool:
-        """Return whether this verdict is an executed authorization of PASS."""
-        return self.verdict == "PASS" and self.source == "executed" and self.executed
+        """True only for an executed, fully verified run whose skill itself reported PASS.
+
+        A correctly verified UNMEASURED/REFUSED/RED run passes verification but authorizes nothing.
+        """
+        return (
+            self.verdict == "PASS"
+            and self.source == "executed"
+            and self.executed
+            and self.skill_status == "PASS"
+        )
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-safe representation containing every verdict field."""

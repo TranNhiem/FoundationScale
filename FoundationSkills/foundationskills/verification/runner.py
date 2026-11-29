@@ -312,7 +312,14 @@ def main(argv: list[str] | None = None) -> int:
     default_dir = (
         Path(__file__).resolve().parent.parent / "skills" / args.skill
     )  # the installed package
-    report = qualify(args.skill, args.skill_dir or default_dir)
+    try:
+        report = qualify(args.skill, args.skill_dir or default_dir)
+    except (
+        OSError,
+        ValueError,
+    ) as exc:  # unreadable/malformed acceptance or fixtures: refuse, never crash
+        print(f"[verify-skill:refused] {args.skill}: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 96
     rendered = json.dumps(asdict(report), indent=2, sort_keys=True) + "\n"
     if args.out is None:
         print(rendered, end="")

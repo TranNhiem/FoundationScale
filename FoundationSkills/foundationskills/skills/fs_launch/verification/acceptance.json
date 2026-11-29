@@ -1,0 +1,28 @@
+{
+  "skill": "fs_launch",
+  "version": "0.1.0",
+  "postconditions": [
+    {
+      "kind": "status_in",
+      "allowed": ["PASS", "RED", "REFUSED"]
+    },
+    {
+      "kind": "pass_requires_payload_keys",
+      "keys": ["launch_spec", "plan_hash", "submitted", "returncode", "result"]
+    },
+    {
+      "kind": "pass_requires_artifacts"
+    },
+    {
+      "kind": "refused_writes_nothing"
+    },
+    {
+      "kind": "payload_echoes_request",
+      "pairs": [
+        ["launch_spec", "launch_spec"],
+        ["plan_hash", "user_plan_hash"],
+        ["submitted", "submit"]
+      ]
+    }
+  ]
+}

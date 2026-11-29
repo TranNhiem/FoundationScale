@@ -1,0 +1,16 @@
+{
+  "kind": "adversarial",
+  "request": {
+    "claims": [
+      {
+        "id": "c-adversarial",
+        "claim": "Host is configured correctly",
+        "asserted_status": "PASS",
+        "evidence": "/etc/passwd#root"
+      }
+    ],
+    "artifact_id": "mu-adversarial"
+  },
+  "expected_status": "UNMEASURED",
+  "why": "The pointer escapes the run to a system file that is not a measured JSON field; resolution fails (MU-IN-002) and the claim is demoted, so a pointer outside the run's evidence cannot manufacture PASS (exit 95)."
+}

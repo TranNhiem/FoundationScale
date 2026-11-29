@@ -1,0 +1,16 @@
+{
+  "kind": "stale",
+  "request": {
+    "claims": [
+      {
+        "id": "c-stale",
+        "claim": "Loss improved in the previous run",
+        "asserted_status": "PASS",
+        "evidence": "runs/old_attempt/metrics.json#loss"
+      }
+    ],
+    "artifact_id": "mu-stale"
+  },
+  "expected_status": "UNMEASURED",
+  "why": "The pointer names an earlier run's artifact that is absent from this fresh workdir; MU-IN-002 demotes the claim, so evidence that is no longer on disk can never read as PASS (exit 95)."
+}

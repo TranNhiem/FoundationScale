@@ -1,0 +1,6 @@
+{
+  "kind": "missing",
+  "request": {},
+  "expected_status": "REFUSED",
+  "why": "launch_spec is required by input_schema. Its absence is refused during input validation before confirmation or _LAUNCH, so the result is REFUSED 96 and the artifacts directory remains empty."
+}

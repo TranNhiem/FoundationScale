@@ -182,3 +182,40 @@ def test_cli_default_skill_dir_resolves_from_the_package_not_the_cwd(tmp_path, m
     monkeypatch.chdir(tmp_path)  # anywhere but the repo
     assert verify_main(["fs_status", "--out", str(tmp_path / "r.json")]) == 0
     assert verify_main(["no_such_skill"]) == 96
+
+
+def test_malformed_acceptance_is_a_refusal_not_a_crash(tmp_path) -> None:
+    from foundationskills.verification.runner import main as verify_main
+
+    skill_dir = tmp_path / "fs_status"
+    (skill_dir / "verification" / "fixtures").mkdir(parents=True)
+    (skill_dir / "verification" / "acceptance.json").write_text('{"skill": "fs_status"} trailing')
+    assert verify_main(["fs_status", "--skill-dir", str(skill_dir)]) == 96
+
+
+def test_withdrawing_the_evidence_flips_the_verdict() -> None:
+    """Roadmap exit gate: the same claim PASSes with its evidence and stops passing without it."""
+    from pathlib import Path
+
+    from foundationskills.verification.runner import verify_run
+
+    acc = Path(__file__).resolve().parents[2] / (
+        "foundationskills/skills/measured_or_unmeasured/verification/acceptance.json"
+    )
+    claim = {"id": "c", "claim": "recorded", "asserted_status": "PASS"}
+    with_evidence = verify_run(
+        "measured_or_unmeasured",
+        {"claims": [{**claim, "evidence": "request.json#claims"}], "artifact_id": "flip-a"},
+        acc,
+    )
+    withdrawn = verify_run(
+        "measured_or_unmeasured",
+        {"claims": [{**claim, "evidence": "request.json#no_such_field"}], "artifact_id": "flip-b"},
+        acc,
+    )
+    assert with_evidence.skill_status == "PASS" and with_evidence.authorizes()
+    assert (
+        withdrawn.skill_status == "UNMEASURED"
+        and not withdrawn.authorizes()
+        or withdrawn.skill_status != "PASS"
+    )

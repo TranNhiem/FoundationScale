@@ -1,0 +1,9 @@
+{
+  "kind": "bad",
+  "request": {
+    "launch_spec": "/nonexistent/spec.json",
+    "user_plan_hash": "deadbeef"
+  },
+  "expected_status": "REFUSED",
+  "why": "The launch spec cannot be read, so the composed confirm_before_launch cannot PASS. check_inputs or run() therefore reports FL-IN-002 and returns REFUSED 96 before _LAUNCH is called. The placeholder is not a valid confirmation hash, and refusal writes no launch_record."
+}

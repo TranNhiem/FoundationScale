@@ -1,0 +1,9 @@
+{
+  "kind": "malformed",
+  "request": {
+    "launch_spec": 17,
+    "user_plan_hash": "deadbeef"
+  },
+  "expected_status": "REFUSED",
+  "why": "input_schema requires launch_spec to be a string with minLength 1. The numeric value is rejected during input validation before check_inputs or run can launch anything, yielding REFUSED 96 with no artifacts rather than a crash or PASS."
+}

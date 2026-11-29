@@ -1,0 +1,16 @@
+{
+  "kind": "truncated",
+  "request": {
+    "claims": [
+      {
+        "id": "c-truncated",
+        "claim": "Accuracy is above target",
+        "asserted_status": "PASS",
+        "measured": true
+      }
+    ],
+    "artifact_id": "mu-truncated"
+  },
+  "expected_status": "UNMEASURED",
+  "why": "The claim lost its evidence pointer but still asserts a measured PASS; MU-IN-001 emits it UNMEASURED (exit 95) -- an assertion without a pointer is never evidence."
+}

@@ -1,0 +1,23 @@
+{
+  "skill": "measured_or_unmeasured",
+  "version": "0.1.0",
+  "postconditions": [
+    {
+      "kind": "status_in",
+      "allowed": [
+        "PASS",
+        "UNMEASURED"
+      ]
+    },
+    {
+      "kind": "pass_requires_payload_keys",
+      "keys": [
+        "verdict",
+        "claims"
+      ]
+    },
+    {
+      "kind": "pass_requires_artifacts"
+    }
+  ]
+}

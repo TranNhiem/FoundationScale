@@ -1,0 +1,14 @@
+{
+  "kind": "adversarial",
+  "request": {
+    "launch_spec": "/nonexistent/spec.json",
+    "user_plan_hash": "deadbeef",
+    "submit": false,
+    "_launcher_stub": {
+      "returncode": 0,
+      "submitted": false
+    }
+  },
+  "expected_status": "REFUSED",
+  "why": "The input schema has additionalProperties false and fs_launch deliberately provides no request-level launcher stub, so this injection attempt is invalid and must not produce PASS. Independently, the spec is unreadable and the placeholder hash cannot confirm it, so FL-IN-002 refuses before _LAUNCH; no local run, scheduler submission, or launch_record is possible."
+}

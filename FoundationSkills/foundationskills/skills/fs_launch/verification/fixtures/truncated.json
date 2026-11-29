@@ -1,0 +1,8 @@
+{
+  "kind": "truncated",
+  "request": {
+    "launch_spec": "launch/fs_launch_spec.q27.json"
+  },
+  "expected_status": "REFUSED",
+  "why": "The truncated request has no user_plan_hash. If the spec is readable, check_inputs fires FL-IN-001 and names fskills hash --spec without echoing or filling in the hash; if it is unreadable, the composed confirmation fails and FL-IN-002 applies instead. Both BLOCK input paths end in REFUSED 96 before _LAUNCH and write nothing."
+}

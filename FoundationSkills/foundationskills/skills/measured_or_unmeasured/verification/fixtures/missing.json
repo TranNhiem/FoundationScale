@@ -1,0 +1,15 @@
+{
+  "kind": "missing",
+  "request": {
+    "claims": [
+      {
+        "id": "c-missing",
+        "claim": "An asserted pass without an evidence pointer is not measured",
+        "asserted_status": "PASS"
+      }
+    ],
+    "artifact_id": "mu-missing"
+  },
+  "expected_status": "UNMEASURED",
+  "why": "The omitted evidence key makes pointer None while asserted_status PASS makes asserts_pass true. _rewrite therefore fires MU-IN-001 and emits the claim as UNMEASURED; worst over the rewritten claims is UNMEASURED 95, never the asserted PASS."
+}
