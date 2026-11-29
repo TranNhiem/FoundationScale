@@ -61,6 +61,7 @@ from foundationscale.agentic_rl.harness.gemma4_protocol import (
     from_hf_tokenizer as gemma4_inline_from_hf,
 )
 from foundationscale.agentic_rl.harness.native_tool_loop import CompactionPolicy, NativeToolLoop
+from foundationscale.agentic_rl.host_tools import EngineWorldTools
 from foundationscale.agentic_rl.rewards.base import (
     MathRewardFn,
     MusicRewardFn,
@@ -430,8 +431,14 @@ def _build_real_run(config: AgenticRLConfig) -> RolloutHost:
     # Gemma-4 answers tool calls inline in the model's own turn; refuses a tokenizer that
     # lacks the protocol's marker tokens rather than dropping every tool result.
     inline = gemma4_inline_from_hf(tokenizer) if config.harness.parser == "gemma4" else None
+    world = EngineWorldTools(config.harness.tool_world) if config.harness.tool_world else None
+    base_tools = edit_tools() if config.harness.tools == "default_edit" else default_tools()
+    loop_tools = (
+        {"submit": base_tools["submit"], **world.specs()} if world is not None else base_tools
+    )
     harness = NativeToolLoop(
-        tools=edit_tools() if config.harness.tools == "default_edit" else default_tools(),
+        tools=loop_tools,
+        host_tools=world,
         parser=_make_parser(config.harness.parser),
         tokenizer=chat_tokenizer,
         sampling=_sampling_params(config),

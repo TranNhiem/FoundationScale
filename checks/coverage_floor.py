@@ -226,6 +226,7 @@ FLOORS: dict[str, int] = {
     "src/foundationscale/agentic_rl/forking.py": 100,  # measured 100.0%
     "src/foundationscale/agentic_rl/harness/gemma4_protocol.py": 100,  # measured 100.0%
     "src/foundationscale/agentic_rl/media.py": 100,  # measured 100.0%
+    "src/foundationscale/agentic_rl/host_tools.py": 100,  # measured 100.0%
     "src/foundationscale/agentic_rl/rewards/judge.py": 100,  # measured 100.0%
     "src/foundationscale/agentic_rl/rewards/science.py": 100,  # measured 100.0%
     "src/foundationscale/agentic_rl/sandbox/broker.py": 100,  # measured 100.0%

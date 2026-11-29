@@ -12,7 +12,7 @@ import dataclasses
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from foundationscale.agentic_rl.contracts import (
     SegmentKind,
@@ -59,6 +59,14 @@ __all__ = ("NativeToolLoop", "NativeToolLoopRefusal")
 
 class NativeToolLoopRefusal(ValueError):
     """A named refusal raised by this harness's own construction or rendering rules."""
+
+
+class HostToolBinding(Protocol):
+    """Tools the trainer process executes itself (see agentic_rl.host_tools)."""
+
+    def specs(self) -> dict[str, ToolSpec]: ...
+
+    async def call(self, name: str, arguments: Mapping[str, Any], task: EpisodeTask) -> str: ...
 
 
 def _described(value: object) -> str:
@@ -321,6 +329,9 @@ class NativeToolLoop(HarnessAdapter):
     # rendered chat message -- see harness.gemma4_protocol. None (default) keeps the
     # template-diff observations every other model uses.
     inline_observations: Gemma4InlineObservations | None = None
+    # Hidden-state world tools executed in THIS process (agentic_rl.host_tools): every tool name it
+    # serves must be in ``tools``. None (default) = only bash/submit have execution bindings.
+    host_tools: HostToolBinding | None = None
 
     def __post_init__(self) -> None:
         """Refuse an empty tool registry or empty identity/role strings.
@@ -347,6 +358,13 @@ class NativeToolLoop(HarnessAdapter):
                 f"{_described(self.inline_observations)}: expected None or a "
                 f"Gemma4InlineObservations"
             )
+        if self.host_tools is not None:
+            served = set(self.host_tools.specs())
+            if not served <= set(self.tools):
+                raise NativeToolLoopRefusal(
+                    f"NativeToolLoop: field 'host_tools' serves {sorted(served - set(self.tools))} "
+                    f"which are not in 'tools' -- a served tool the model is never shown is dead"
+                )
         if self.inline_observations is not None and self.compaction is not None:
             raise NativeToolLoopRefusal(
                 "NativeToolLoop: fields 'inline_observations' and 'compaction' are both set: "
@@ -707,6 +725,9 @@ class NativeToolLoop(HarnessAdapter):
                             gen_index, call_index, result.exit_code, result.timed_out
                         )
                     observation_parts.append(_format_exec_result(pc.name, result))
+                elif self.host_tools is not None and pc.name in self.host_tools.specs():
+                    world_out = await self.host_tools.call(pc.name, pc.arguments or {}, task)
+                    observation_parts.append(f"[{pc.name}] {world_out}")
                 else:
                     observation_parts.append(
                         f"[{pc.name}] error: tool {pc.name!r} has no execution binding"

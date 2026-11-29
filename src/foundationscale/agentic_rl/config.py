@@ -342,6 +342,9 @@ class HarnessConfig:
     parser: Literal["qwen_xml", "hermes_json", "gemma4"]
     name: str = "native_tool_loop"
     tools: Literal["default", "default_edit", "none"] = "default"
+    # Hidden-state world (agentic_rl.host_tools): an engine tool_env served in the trainer
+    # process; tools become submit + that world's tools, with NO bash. None = bash/submit.
+    tool_world: str | None = None
     # ARL-17 context compaction: "off" (default) | "external" | "policy".
     compaction: str = "off"
     compaction_trigger_tokens: int = 24000
@@ -1038,6 +1041,7 @@ def _build_harness(
                 "compaction_keep_turns",
                 "compaction_max_segments",
                 "compaction_episode_tokens",
+                "tool_world",
             }
         ),
         section="harness",
@@ -1088,6 +1092,27 @@ def _build_harness(
             f"tool) or 'none' (render prompts without the tool schema)"
         )
     tools_mode: Literal["default", "default_edit", "none"] = tools
+    tool_world = _resolve_scalar(
+        dotted_key="harness.tool_world",
+        field_name="tool_world",
+        section_raw=section,
+        overrides=local_overrides,
+        py_type=str | None,
+        default=None,
+        required=False,
+        provenance=provenance,
+    )
+    if tool_world is not None and (not tool_world or "@" not in tool_world):
+        raise AgenticConfigRefusal(
+            f"harness.tool_world: is {_described(tool_world)}: expected null or an AI-Native Data "
+            f"Engine tool_env name like 'factory-telemetry@v1'"
+        )
+    if tool_world is not None and tools_mode != "default":
+        raise AgenticConfigRefusal(
+            f"harness.tool_world: is set, but harness.tools={tools_mode!r}: a world run offers "
+            f"exactly submit + the world's tools ('none' would hide them, making the world "
+            f"unusable; 'default_edit' file tools have no files without bash)"
+        )
     compaction = _resolve_scalar(
         dotted_key="harness.compaction",
         field_name="compaction",
@@ -1127,6 +1152,7 @@ def _build_harness(
         name=name,
         parser=parser,
         tools=tools_mode,
+        tool_world=tool_world,
         compaction=compaction,
         compaction_trigger_tokens=limits["compaction_trigger_tokens"],
         compaction_keep_turns=limits["compaction_keep_turns"],
