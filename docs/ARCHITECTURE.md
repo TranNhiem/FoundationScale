@@ -203,7 +203,7 @@ The entry point is deliberately thin. `cli.py` and `loop.py` validate the declar
 
 ## Around the package
 
-`src/` is 115235 LOC across 209 files; `tests/` adds 152759 `.py` LOC (its conftest carries the skip guard). Beside the package:
+`src/` is 115270 LOC across 209 files; `tests/` adds 152855 `.py` LOC (its conftest carries the skip guard). Beside the package:
 
 | Tree | Contents |
 |---|---|
@@ -214,7 +214,7 @@ The entry point is deliberately thin. `cli.py` and `loop.py` validate the declar
 | `docs/` | User and maintainer documentation; `research/` holds design notes per area. |
 | `.github/workflows/` | CI: check / controls / launchers / mutation shards. |
 
-Repo-wide: 521053 git-tracked `.py`/`.sh`/`.md` lines.
+Repo-wide: 521633 git-tracked `.py`/`.sh`/`.md` lines.
 
 ## Known gaps
 
