@@ -284,3 +284,44 @@ def test_append_after_a_torn_tail_seals_it_instead_of_corrupting_the_journal(
     size = journal.stat().st_size
     store.record_receipt(key, {"status": "ok"})
     assert journal.stat().st_size > size and store.state(key) == "RECEIPTED"
+
+
+def test_run_key_cannot_escape_the_store_root(tmp_path) -> None:
+    import pytest
+    from foundationskills.runtime.run_store import RunStore, RunStoreError
+
+    store = RunStore(tmp_path / "store")
+    for key in ("/tmp/escape", "../up", "a/b", "", ".hidden"):
+        with pytest.raises(RunStoreError):
+            store.record_intent(key, {})
+    assert not (tmp_path / "up.jsonl").exists()
+
+
+def test_receipt_naming_a_different_job_is_refused(tmp_path) -> None:
+    import pytest
+    from foundationskills.runtime.run_store import (
+        RunStore,
+        RunStoreCorrupt,
+        launch_once,
+        reconcile,
+    )
+
+    class Swapped:
+        def dispatch(self, key, spec):  # noqa: ARG002
+            return "job-A"
+
+        def lookup(self, key):  # noqa: ARG002
+            return None if not getattr(self, "sent", False) else {"receipt_ref": "job-B"}
+
+    store = RunStore(tmp_path)
+    adapter = Swapped()
+    store.record_intent("k1", {"spec": {}})
+    store.record_dispatched("k1", "job-A")
+    adapter.sent = True
+    with pytest.raises(RunStoreCorrupt):
+        launch_once(store, adapter, "k1", {})
+    out = reconcile(store, adapter)
+    assert out == [
+        {"key": "k1", "state": "DISPATCHED", "status": "mismatch", "error": out[0]["error"]}
+    ]
+    assert store.state("k1") == "DISPATCHED"  # nothing recorded on a mismatch

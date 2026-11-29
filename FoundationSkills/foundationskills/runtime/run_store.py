@@ -5,10 +5,12 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Protocol
 
+_KEY_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,200}")
 INTENT = "INTENT"
 DISPATCHED = "DISPATCHED"
 RECEIPTED = "RECEIPTED"
@@ -69,6 +71,10 @@ class RunStore:
         self.root.mkdir(parents=True, exist_ok=True)
 
     def _path(self, key: str) -> Path:
+        # The key names a file under root: refuse anything that could leave it (absolute paths,
+        # separators, "..") rather than let pathlib discard root for an absolute key.
+        if not isinstance(key, str) or _KEY_RE.fullmatch(key) is None:
+            raise RunStoreError(f"invalid run key {key!r}: expected [A-Za-z0-9][A-Za-z0-9._-]*")
         return self.root / f"{key}.jsonl"
 
     def history(self, key: str) -> list[dict]:
@@ -224,6 +230,15 @@ def _receipt_ref(receipt: dict) -> str:
     return ref
 
 
+def _matching_ref(entries: list[dict], receipt: dict) -> str:
+    """The journal's dispatched ref, refusing a scheduler record that names a different job."""
+    recorded = _recorded_ref(entries)
+    found = _receipt_ref(receipt)
+    if found != recorded:
+        raise RunStoreCorrupt(f"scheduler receipt {found!r} does not match dispatched {recorded!r}")
+    return recorded
+
+
 def _recorded_ref(entries: list[dict]) -> str:
     for entry in reversed(entries):
         if entry["state"] == DISPATCHED:
@@ -260,7 +275,7 @@ def launch_once(store: RunStore, adapter: ReceiptAdapter, key: str, spec: dict) 
     receipt = adapter.lookup(key)
     if receipt is None:
         raise ReceiptUnavailable(f"no scheduler receipt for {key}; outcome unmeasured")
-    ref = _recorded_ref(store.history(key))
+    ref = _matching_ref(store.history(key), receipt)
     store.record_receipt(key, receipt)
     return {
         "key": key,
@@ -283,7 +298,13 @@ def reconcile(store: RunStore, adapter: ReceiptAdapter) -> list[dict]:
             ref = _receipt_ref(receipt)
             store.record_dispatched(key, ref)
         else:
-            ref = _recorded_ref(store.history(key))
+            try:
+                ref = _matching_ref(store.history(key), receipt)
+            except RunStoreCorrupt as exc:
+                outcomes.append(
+                    {"key": key, "state": current, "status": "mismatch", "error": str(exc)}
+                )
+                continue
         store.record_receipt(key, receipt)
         outcomes.append(
             {
