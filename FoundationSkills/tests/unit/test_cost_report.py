@@ -135,13 +135,14 @@ class CostReportTests(unittest.TestCase):
         self.assertTrue(zero_cost["complete"])
         self.assertIsNone(zero_cost["gain_per_cost"])
 
-    def test_empty_report_is_complete_with_zero_totals(self) -> None:
+    def test_empty_report_is_unmeasured_not_a_measured_zero(self) -> None:
+        # No observations: a zero total is the all([]) shape, never a measurement (review 2026-11-30).
         report = build_cost_report([], {}, gain=1.0)
         self.assertEqual(report["stages"], [])
         self.assertEqual(report["total_gpu_hours"], 0.0)
         self.assertEqual(report["total_cost"], 0.0)
-        self.assertTrue(report["complete"])
-        self.assertEqual(report["status"], "MEASURED")
+        self.assertFalse(report["complete"])
+        self.assertEqual(report["status"], "UNMEASURED")
         self.assertIsNone(report["gain_per_cost"])
 
 

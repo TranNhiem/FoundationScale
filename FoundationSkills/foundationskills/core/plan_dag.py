@@ -199,6 +199,9 @@ def closure(plan: Plan, outcomes: Mapping[str, Mapping]) -> dict:
     states: dict[str, str] = {}
     reasons: list[str] = []
     have_red = have_unmeasured = False
+    if not plan.nodes:  # a plan with nothing to do proves nothing: never a vacuous PASS
+        reasons.append("plan has no nodes")
+        have_unmeasured = True
     for node in plan.nodes:
         out = outcomes.get(node.id)
         if out is None:

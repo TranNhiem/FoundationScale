@@ -84,6 +84,8 @@ def build_cost_report(
             }
         )
 
+    if not stages:  # no observations: a zero total is not a measurement
+        complete = False
     gain_per_cost: float | None = None
     if complete and gain is not None and math.isfinite(gain) and total_cost > 0.0:
         gain_per_cost = gain / total_cost

@@ -142,6 +142,8 @@ def paired_economics(
     treatment: str,
     control: str,
 ) -> dict[str, object]:
+    if treatment == control:
+        raise ValueError("treatment and control must be different arms")
     values = (_finite(outcomes.get(treatment)), _finite(outcomes.get(control)))
     gain = _finite(values[0] - values[1]) if all(v is not None for v in values) else None
     reports = {

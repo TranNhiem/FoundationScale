@@ -756,7 +756,11 @@ def _cmd_behaviour_uplift(args: argparse.Namespace) -> int:
                                                                       "ci_low", "ci_high", "n_paired", "verdict")}
                                                 for n, r in i["packages"].items()}} for i in impacts],
                       "ledger_rows_appended": appended}, indent=2))
-    return max(int(i["exit_code"]) for i in impacts)
+    # Doctrine precedence (REFUSED > RED > UNMEASURED > PASS), never numeric max: max(5, 95) would
+    # report a measured regression as UNMEASURED.
+    from foundationskills.core.status import Status, worst
+
+    return worst(*(Status.from_exit_code(int(i["exit_code"])) for i in impacts)).exit_code
 
 
 def _cmd_behaviour_eval(args: argparse.Namespace) -> int:
