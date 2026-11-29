@@ -42,6 +42,8 @@ byte-identical JSON.
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -429,6 +431,7 @@ def run_gate(
 def write_report(report: dict[str, Any], path: Path) -> None:
     """Write *report* as deterministic JSON to *path* (atomic tmp-then-replace)."""
     data = json.dumps(report, indent=2, sort_keys=True) + "\n"
-    tmp = path.parent / f"{path.name}.tmp"
-    tmp.write_text(data, encoding="utf-8")
-    tmp.replace(path)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:  # O_EXCL random name: no symlink clobbering
+        fh.write(data)
+    os.replace(tmp_name, path)

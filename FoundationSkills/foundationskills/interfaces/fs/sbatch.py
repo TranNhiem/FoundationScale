@@ -85,6 +85,17 @@ def render_sbatch(
             f"launcher {launcher!r} disagrees with argv[0] {argv[0]!r}; the script and the spec argv must name the same launcher"
         )
 
+    directive_values = (
+        ("job_name", job_name),
+        ("partition", partition),
+        ("mem_per_gpu", mem_per_gpu),
+        ("log_dir", log_dir),
+    )
+    for _name, _value in directive_values:
+        if _value is not None and any(ch in str(_value) for ch in "\n\r\x00"):
+            raise ValueError(
+                f"{_name}={_value!r} contains a newline/NUL; it would escape its #SBATCH directive"
+            )
     lines = [
         "#!/bin/bash",
         f"#SBATCH --job-name={job_name}",
@@ -102,6 +113,8 @@ def render_sbatch(
         "",
     ]
     for key in sorted(env):
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", str(key)):
+            raise ValueError(f"env key {key!r} is not a shell identifier; refusing to emit it")
         lines.append(f"export {key}={shlex.quote(str(env[key]))}")
     if env:
         lines.append("")

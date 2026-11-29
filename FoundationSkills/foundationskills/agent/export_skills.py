@@ -23,6 +23,7 @@ problems refuse the whole export.
 """
 from __future__ import annotations
 
+import tempfile
 import importlib.resources
 import json
 import os
@@ -321,9 +322,10 @@ def write_tree(repo_root: Path, plugin_root: Path) -> list[str]:
     for rel in sorted(tree):
         target = _target(repo_root, rel)
         target.parent.mkdir(parents=True, exist_ok=True)
-        staged = target.with_name(f"{target.name}.tmp")
-        staged.write_bytes(tree[rel])
-        os.replace(staged, target)
+        fd, staged_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".tmp", dir=target.parent)
+        with os.fdopen(fd, "wb") as fh:  # O_EXCL random name: no symlink follow, no exporter race
+            fh.write(tree[rel])
+        os.replace(staged_name, target)
         done.append(rel)
     done.extend(_prune_exports(repo_root, plugin_root, tree))
     return done

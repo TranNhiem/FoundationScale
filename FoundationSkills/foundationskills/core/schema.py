@@ -206,6 +206,8 @@ def validate(instance: Any, schema: dict[str, Any]) -> list[str]:
 @lru_cache(maxsize=None)
 def load_schema(name: str) -> dict[str, Any]:
     """Load foundationskills/schemas/<name>.json, cached by name."""
+    if not name or name.startswith("/") or ".." in name.split("/") or "\x00" in name:
+        raise ValueError(f"schema name {name!r} must be a relative name inside schemas/")
     if "/" in name:
         rel = resources.files("foundationskills").joinpath("schemas", *name.split("/")).with_suffix(".json")
     else:

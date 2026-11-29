@@ -348,7 +348,8 @@ class OpenAICompatibleBackend:
             method='POST',
         )
         if self._bearer is not None:
-            request.add_header('Authorization', f'Bearer {self._bearer}')
+            # unredirected: urllib copies ordinary headers onto a (possibly cross-origin) redirect
+            request.add_unredirected_header('Authorization', f'Bearer {self._bearer}')
         return request
 
     @staticmethod
