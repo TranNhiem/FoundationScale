@@ -342,3 +342,24 @@ def test_remaining_edge_branches(monkeypatch: pytest.MonkeyPatch) -> None:
     assert r.score("Answer: 1", Exploding()).note == (
         "bad_task:metadata: could not score (RuntimeError)"
     )
+
+
+def test_engine_checker_never_prefixes_a_message_that_already_has_a_final_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Regression: without a submit call the whole final message arrives as submitted text; it
+    must reach the verifier unchanged (the injected prefix hid the real answer)."""
+
+    def first_marker(output: str, gold: Any, **cfg: Any) -> float | None:
+        import re
+
+        m = re.search(r"final answer\s*:\s*([^\n]*)", output, re.IGNORECASE)
+        return None if m is None else float(m.group(1).strip() == str(gold))
+
+    calls = _fake_engine(monkeypatch, {"first@v1": first_marker})
+    meta = {"checker": "engine", "verifier": "first@v1", "gold": "1.02, 1.01"}
+    message = "The power flow ran fine.\n\nFinal answer: 1.02, 1.01"
+    assert ScienceAnswerReward().score(message, meta, submitted=True).value == 1.0
+    assert calls[-1][0] == message  # unchanged
+    assert ScienceAnswerReward().score("1.02, 1.01", meta, submitted=True).value == 1.0
+    assert calls[-1][0] == "Final answer: 1.02, 1.01"  # a bare submission still gets the prefix

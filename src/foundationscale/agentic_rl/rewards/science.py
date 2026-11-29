@@ -213,7 +213,7 @@ def _score_smiles(pred: str, metadata: Mapping[str, Any]) -> ScienceScore:
     return ScienceScore(float(correct), "correct" if correct else "wrong")
 
 
-_FINAL_ANSWER_PREFIX = re.compile(r"^\s*final answer\s*[:：]", re.IGNORECASE)
+_FINAL_ANSWER_ANYWHERE = re.compile(r"final answer\s*[:：]", re.IGNORECASE)
 
 
 def _score_engine(text: str, metadata: Mapping[str, Any], *, submitted: bool) -> ScienceScore:
@@ -250,7 +250,12 @@ def _score_engine(text: str, metadata: Mapping[str, Any], *, submitted: bool) ->
         verifier = plugins.get("verifier", name)
     except Exception:  # noqa: BLE001 -- an unknown name is a task error, named below
         return _bad_task("verifier", f"the engine has no verifier {name!r}")
-    output = text if not submitted or _FINAL_ANSWER_PREFIX.match(text) else f"Final answer: {text}"
+    # Only a BARE submission gets the prefix: when no submit call is made the loop passes the whole
+    # final message here, and prefixing a message that already ends "Final answer: ..." made the
+    # verifier read the prose after the injected marker instead (2026-11-29: every engine task
+    # answered without submit scored 0, including exact matches of the reference).
+    has_marker = _FINAL_ANSWER_ANYWHERE.search(text) is not None
+    output = text if not submitted or has_marker else f"Final answer: {text}"
     try:
         value = verifier.impl(output, gold, **cfg)
     except Exception as exc:  # noqa: BLE001 -- engine/sandbox fault: unmeasured, never "wrong"
