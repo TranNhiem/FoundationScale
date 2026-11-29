@@ -59,9 +59,66 @@ def _execute(skill_name: str, request: dict[str, Any], workdir: str) -> int:
     skill = get_skill(skill_name)
     ctx_workdir = Path(workdir)
     ctx_workdir.mkdir(parents=True, exist_ok=True)
-    result = skill.execute(request, SkillContext(workdir=ctx_workdir, capabilities=probe()))
+    if _ENVELOPE_OUT is None:
+        result = skill.execute(request, SkillContext(workdir=ctx_workdir, capabilities=probe()))
+    else:
+        result = _execute_with_envelope(skill_name, skill, request, ctx_workdir, _ENVELOPE_OUT)
     print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
     return int(result.exit_code)
+
+
+# Set by main() from the global ``--envelope PATH`` flag; read by every _execute-based subcommand.
+_ENVELOPE_OUT: Path | None = None
+
+
+def _execute_with_envelope(
+    skill_name: str, skill: Any, request: dict[str, Any], workdir: Path, out: Path
+) -> Any:
+    """Run a skill and write the versioned envelope plus its causal event log (FSK-platform-07).
+
+    The event log sits beside the envelope (``<out>.events.jsonl``) and the envelope names it in
+    ``events_ref``, so a fresh process can rebuild started -> finished -> envelope_written from disk
+    alone. The request is recorded by sha256 only, never inlined.
+    """
+    import hashlib
+    import os
+    import uuid
+
+    from foundationskills.core.envelope import RunEventLog, build_envelope, validate_envelope
+    from foundationskills.interfaces.fs.capabilities import probe
+
+    run_id = uuid.uuid4().hex
+    out.parent.mkdir(parents=True, exist_ok=True)
+    events_path = out.with_name(out.name + ".events.jsonl")
+    log = RunEventLog(events_path)
+    request_sha = hashlib.sha256(
+        json.dumps(request, sort_keys=True, default=str).encode("utf-8")
+    ).hexdigest()
+    started = log.append(
+        "started", {"run_id": run_id, "skill": skill_name, "request_sha256": request_sha}
+    )
+    result = skill.execute(request, SkillContext(workdir=workdir, capabilities=probe()))
+    envelope = build_envelope(result, skill=skill_name, run_id=run_id, events_ref=str(events_path))
+    problems = validate_envelope(envelope)
+    if problems:
+        raise ValueError(f"envelope failed validation: {problems}")
+    finished = log.append(
+        "finished",
+        {
+            "run_id": run_id,
+            "status": envelope["status"],
+            "failure_class": envelope["failure_class"],
+        },
+        parent=started,
+    )
+    tmp = out.with_name(f".{out.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(envelope, indent=2, sort_keys=True), encoding="utf-8")
+    tmp.replace(out)
+    digest = hashlib.sha256(out.read_bytes()).hexdigest()
+    log.append(
+        "envelope_written", {"run_id": run_id, "path": str(out), "sha256": digest}, parent=finished
+    )
+    return result
 
 
 def _cmd_manifest(args: argparse.Namespace) -> int:
@@ -848,6 +905,12 @@ def _cmd_datasets(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = _Parser(prog="fskills", description="FoundationSkills command line (exit 0/5/95/96).")
+    parser.add_argument(
+        "--envelope",
+        metavar="PATH",
+        help="also write the fskills.envelope/1 result envelope (and PATH.events.jsonl) for "
+        "skill-running subcommands (data run, plan, vla, serve, merge, compress, emit, eval, ...)",
+    )
     sub = parser.add_subparsers(dest="command", required=True, parser_class=_Parser)
 
     p = sub.add_parser("probe", help="probe the installed FoundationScale")
@@ -1311,6 +1374,8 @@ def main(argv: list[str] | None = None) -> int:
         if exc.code is None or exc.code == 0:
             return 0
         return int(exc.code) if isinstance(exc.code, int) else 96
+    global _ENVELOPE_OUT
+    _ENVELOPE_OUT = Path(args.envelope) if getattr(args, "envelope", None) else None
     try:
         return int(args.func(args))
     except ConfirmationRequired as exc:
