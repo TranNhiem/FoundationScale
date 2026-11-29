@@ -352,8 +352,17 @@ class HermesJsonToolCallParser:
 
     def _parse_span(self, raw: str) -> ParsedCall:
         body = raw[len(markup.TOOL_CALL_OPEN) : -len(markup.TOOL_CALL_CLOSE)]
+
+        def object_without_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+            obj: dict[str, Any] = {}
+            for key, value in pairs:
+                if key in obj:
+                    raise ValueError("duplicate JSON object key")
+                obj[key] = value
+            return obj
+
         try:
-            decoded = json.loads(body)
+            decoded = json.loads(body, object_pairs_hook=object_without_duplicates)
         except json.JSONDecodeError as exc:
             return ParsedCall(
                 name="",
@@ -362,6 +371,16 @@ class HermesJsonToolCallParser:
                 error=(
                     f"malformed tool_call JSON: {exc.msg} at position {exc.pos} -- the call "
                     f"body must be a JSON object naming a tool and its arguments"
+                ),
+            )
+        except ValueError as exc:
+            return ParsedCall(
+                name="",
+                arguments=None,
+                raw=raw,
+                error=(
+                    f"malformed tool_call JSON: {exc} -- duplicate keys are refused because "
+                    f"last-wins decoding would silently discard model-supplied data"
                 ),
             )
         if not isinstance(decoded, dict):
@@ -542,7 +561,7 @@ def edit_tools() -> dict[str, ToolSpec]:
     return {**default_tools(), "str_replace": STR_REPLACE_TOOL}
 
 
-_STR_REPLACE_SCRIPT = """import base64, os, sys
+_STR_REPLACE_SCRIPT = """import base64, os, sys, tempfile
 p, o, n = (base64.b64decode(a).decode("utf-8") for a in sys.argv[1:4])
 if not os.path.exists(p):
     if o:
@@ -559,7 +578,21 @@ if c != 1:
     sys.exit(f"error: old_str matches {c} times in {p}; it must match exactly once")
 i = s.index(o)
 s = s[:i] + n + s[i + len(o):]
-open(p, "w", encoding="utf-8", errors="surrogateescape").write(s)
+fd, tmp = tempfile.mkstemp(dir=os.path.dirname(os.path.abspath(p)))
+try:
+    with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as f:
+        f.write(s)
+    os.replace(tmp, p)
+except BaseException:
+    try:
+        os.close(fd)
+    except OSError:
+        pass
+    try:
+        os.unlink(tmp)
+    except OSError:
+        pass
+    raise
 line = s[:i].count(chr(10)) + 1
 print(f"edited {p} at line {line}")
 lines = s.splitlines()

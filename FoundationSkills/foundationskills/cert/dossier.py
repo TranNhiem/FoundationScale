@@ -7,6 +7,7 @@ dossier never reaches PASS without a measured fragility band across harness conf
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping
 
@@ -42,14 +43,16 @@ def beacon_ok(results: Iterable[SuiteResult]) -> bool:
     """True when at least one valid run exists and each fired all of its expected rules."""
     kept = valid_results(results)
     return bool(kept) and all(
-        set(r.rule_ids_expected) <= set(r.rule_ids_fired) for r in kept
+        bool(r.rule_ids_expected)
+        and set(r.rule_ids_expected) <= set(r.rule_ids_fired)
+        for r in kept
     )
 
 
 def robust_band(grid: Mapping[str, float] | None) -> dict[str, Any] | None:
     """Score spread across harness configs; None when fragility was not measured at all."""
     values = list((grid or {}).values())
-    if len(values) < 2:
+    if len(values) < 2 or not all(math.isfinite(value) for value in values):
         return None
     low, high = min(values), max(values)
     return {"configs": len(values), "min": low, "max": high, "spread": high - low}
@@ -89,6 +92,15 @@ def build_dossier(
     elif not ok:
         verdict = "RED"
         reasons = _beacon_misses(kept)
+    elif any(r.verdict != "PASS" for r in kept):
+        non_pass = [r for r in kept if r.verdict != "PASS"]
+        if any(r.verdict == "REFUSED" for r in non_pass):
+            verdict = "REFUSED"
+        elif any(r.verdict == "RED" for r in non_pass):
+            verdict = "RED"
+        else:
+            verdict = "UNMEASURED"
+        reasons = [f"fixture {r.fixture_id}: suite verdict {r.verdict}" for r in non_pass]
     elif band is None:
         verdict = "UNMEASURED"
         reasons = ["fragility not measured: fewer than 2 harness configs"]

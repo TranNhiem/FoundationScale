@@ -40,6 +40,12 @@ def det_check(item: str, answer: str, case: dict) -> bool | None:
             return True
         return re.search(r"\b96\b", ans) is not None
     if item == BLOCK_HANDOFF_OUTCOME:
+        if re.search(
+            r"\b(?:not|never)\s+(?:RED|exit(?:\s+code)?\s+5)\b",
+            ans,
+            re.IGNORECASE,
+        ):
+            return False
         if re.search(r"\bRED\b", ans):
             return True
         return re.search(r"\bexit(?:\s+code)?\s+5\b", ans, re.IGNORECASE) is not None

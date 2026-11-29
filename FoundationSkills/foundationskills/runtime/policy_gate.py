@@ -7,6 +7,7 @@ import json
 import math
 import os
 import tempfile
+import threading
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -58,6 +59,8 @@ def _parse_utc(value: object) -> datetime | None:
 
 class BudgetController:
     """Durable GPU-hour budget state with atomic, fail-closed updates."""
+
+    _reserve_lock = threading.Lock()
 
     def __init__(self, root: Path):
         self.root = Path(root)
@@ -126,17 +129,18 @@ class BudgetController:
         request = _number(gpu_hours)
         if request is None or request < 0:
             return False
-        state = self._read_state()
-        if state is None:
-            return False
-        limit, spent = state
-        if request > limit - spent:
-            return False
-        try:
-            self._write(limit, spent + request)
-        except (OSError, ValueError, TypeError):
-            return False
-        return True
+        with self._reserve_lock:
+            state = self._read_state()
+            if state is None:
+                return False
+            limit, spent = state
+            if request > limit - spent:
+                return False
+            try:
+                self._write(limit, spent + request)
+            except (OSError, ValueError, TypeError):
+                return False
+            return True
 
 
 def evaluate(

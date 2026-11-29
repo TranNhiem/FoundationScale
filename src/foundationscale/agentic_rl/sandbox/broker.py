@@ -69,12 +69,14 @@ def read_token(token_file: str | Path) -> str:
                     f"token_file: expected a readable file, got {path} ({exc})"
                 ) from exc
             time.sleep(1.0 + attempt)
-    if mode & (stat.S_IRWXG | stat.S_IRWXO):
-        raise SandboxRefusal(
-            f"token_file: expected mode 0600 (owner only), got {oct(mode & 0o777)} on {path}: "
-            f"a token other users can read lets them run commands as you"
-        )
-    token = path.read_text().strip()
+    with path.open("r") as fh:
+        mode = os.fstat(fh.fileno()).st_mode
+        if mode & (stat.S_IRWXG | stat.S_IRWXO):
+            raise SandboxRefusal(
+                f"token_file: expected mode 0600 (owner only), got {oct(mode & 0o777)} on {path}: "
+                f"a token other users can read lets them run commands as you"
+            )
+        token = fh.read().strip()
     if not token:
         raise SandboxRefusal(f"token_file: expected a non-empty token, got a blank {path}")
     return token

@@ -57,8 +57,34 @@ def load_acceptance(path: str | Path) -> Acceptance:
     for postcondition in postconditions:
         if not isinstance(postcondition, dict):
             raise ValueError("each postcondition must be an object")
-        if postcondition.get("kind") not in _KINDS:
-            raise ValueError(f"unknown postcondition kind: {postcondition.get('kind')!r}")
+        kind = postcondition.get("kind")
+        if kind not in _KINDS:
+            raise ValueError(f"unknown postcondition kind: {kind!r}")
+        required_fields = {
+            "status_in": ("allowed",),
+            "pass_requires_payload_keys": ("keys",),
+            "payload_echoes_request": ("pairs",),
+        }.get(kind, ())
+        if set(postcondition) - {"id", "kind", *required_fields}:
+            raise ValueError(f"unknown fields for postcondition kind: {kind!r}")
+        for field in required_fields:
+            if not isinstance(postcondition.get(field), list):
+                raise ValueError(f"{kind} {field} must be a list")
+        if kind == "status_in" and not all(
+            isinstance(status, str) for status in postcondition["allowed"]
+        ):
+            raise ValueError("status_in allowed must contain only strings")
+        if kind == "pass_requires_payload_keys" and not all(
+            isinstance(key, str) for key in postcondition["keys"]
+        ):
+            raise ValueError("pass_requires_payload_keys keys must contain only strings")
+        if kind == "payload_echoes_request" and not all(
+            isinstance(pair, list)
+            and len(pair) == 2
+            and all(isinstance(key, str) for key in pair)
+            for pair in postcondition["pairs"]
+        ):
+            raise ValueError("payload_echoes_request pairs must contain two-string lists")
     return Acceptance(
         skill, version, tuple(dict(p) for p in postconditions), hashlib.sha256(raw).hexdigest()
     )
@@ -89,6 +115,10 @@ class RawVerdict:
         if self.source not in SOURCES:
             raise ValueError(f"invalid verdict source: {self.source!r}")
         object.__setattr__(self, "postconditions", tuple(self.postconditions))
+        if type(self.executed) is not bool:
+            raise TypeError("executed must be a boolean")
+        if any(type(result.ok) is not bool for result in self.postconditions):
+            raise TypeError("postcondition ok must be a boolean")
         object.__setattr__(self, "reasons", tuple(self.reasons))
         object.__setattr__(self, "raw_output", self.raw_output[:20000])
         if self.verdict == "PASS" and (

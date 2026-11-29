@@ -67,7 +67,13 @@ def load_fixtures(directory: str | Path) -> list[Fixture]:
                 )
             for rel in workdir_files:
                 parts = Path(rel).parts
-                if not rel or Path(rel).is_absolute() or ".." in parts or rel == "request.json":
+                if (
+                    not rel
+                    or Path(rel).is_absolute()
+                    or Path(rel).root
+                    or ".." in parts
+                    or rel == "request.json"
+                ):
                     raise ValueError(
                         f"{path}: workdir_files path {rel!r} must stay inside the workdir"
                     )
@@ -109,6 +115,6 @@ class QualificationReport:
         """Return RED for incorrect verdicts, UNMEASURED for incomplete evidence."""
         if self.false_accepts or self.false_rejects:
             return 5
-        if self.errors or self.coverage_problems:
+        if self.errors or self.coverage_problems or not self.cases:
             return 95
         return 0

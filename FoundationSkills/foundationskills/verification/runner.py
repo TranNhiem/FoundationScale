@@ -140,15 +140,21 @@ def verify_run(
                     content if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
                 )
                 target.write_text(text, encoding="utf-8")
-            proc = subprocess.run(
-                [python, "-m", "foundationskills.verification._child", skill_name, str(workdir)],
-                cwd=workdir,
-                timeout=timeout_s,
-                capture_output=True,
-                text=True,
-                check=False,
-                env=_child_env(),
-            )
+            with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
+                proc = subprocess.run(
+                    [python, "-m", "foundationskills.verification._child", skill_name, str(workdir)],
+                    cwd=workdir,
+                    timeout=timeout_s,
+                    stdout=stdout_file,
+                    stderr=stderr_file,
+                    text=True,
+                    check=False,
+                    env=_child_env(),
+                )
+                stdout_file.seek(0)
+                proc_stdout = stdout_file.read(20001).decode("utf-8", errors="replace")
+                stderr_file.seek(0)
+                proc_stderr = stderr_file.read(20001).decode("utf-8", errors="replace")
         except subprocess.TimeoutExpired as exc:
             raw = _text(exc.stdout) + _text(exc.stderr)
             return _failure(
@@ -170,9 +176,9 @@ def verify_run(
                 fresh_workdir=kept,
             )
 
-        raw = ((proc.stdout or "") + (proc.stderr or ""))[:20000]
+        raw = (proc_stdout + proc_stderr)[:20000]
         try:
-            data = json.loads(proc.stdout)
+            data = json.loads(proc_stdout)
         except (TypeError, json.JSONDecodeError) as exc:
             return _failure(
                 skill_name,
@@ -339,7 +345,7 @@ def _side_effect_refusal(skill_dir: Path) -> str | None:
     except (OSError, ValueError):
         return f"no readable {path.name}: side effects undeclared, refusing to execute fixtures"
     kind = data.get("side_effects")
-    if kind in _SAFE_SIDE_EFFECTS or data.get("audited_safe_fixtures"):
+    if kind in _SAFE_SIDE_EFFECTS or data.get("audited_safe_fixtures") is True:
         return None
     return (
         f"side_effects={kind!r}: fixtures could launch/download/deploy; "

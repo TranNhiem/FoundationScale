@@ -166,6 +166,8 @@ def _walk_files(base: Any) -> Iterator[tuple[str, bytes]]:
     if not base.is_dir():
         return
     for child in sorted(base.iterdir(), key=lambda part: part.name):
+        if child.is_symlink():
+            continue
         if child.is_dir():
             if child.name == "__pycache__":
                 continue

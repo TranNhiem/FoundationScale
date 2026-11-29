@@ -92,6 +92,8 @@ def render_sbatch(
         ("log_dir", log_dir),
     )
     for _name, _value in directive_values:
+        if _name == "log_dir" and any(ch.isspace() for ch in str(_value)):
+            raise ValueError("log_dir must not contain whitespace; it would inject sbatch options")
         if _value is not None and any(ch in str(_value) for ch in "\n\r\x00"):
             raise ValueError(
                 f"{_name}={_value!r} contains a newline/NUL; it would escape its #SBATCH directive"

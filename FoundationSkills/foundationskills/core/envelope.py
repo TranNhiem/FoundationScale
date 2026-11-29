@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import os
+import threading
 from collections.abc import Mapping
 from datetime import datetime, timezone
 from enum import Enum
@@ -205,46 +206,49 @@ class RunEventLog:
 
     def __init__(self, path: Path):
         self.path = Path(path)
+        self._lock = threading.RLock()
 
     def append(self, kind: str, data: dict[str, Any], *, parent: int | None = None) -> int:
         """Append and durably flush one event, returning its sequence number."""
-        existing = self.events()
-        sequences = {event["seq"] for event in existing}
-        if parent is not None and parent not in sequences:
-            raise ValueError(f"parent sequence does not exist: {parent!r}")
-        seq = max(sequences, default=0) + 1
-        run_id = str(
-            (existing[0].get("run_id") if existing else None)
-            or data.get("run_id")
-            or self.path.stem
-        )
-        event = {
-            "run_id": run_id,
-            "seq": seq,
-            "parent": parent,
-            "kind": kind,
-            "at": datetime.now(timezone.utc).isoformat(),
-            "data": data,
-        }
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
-        with os.fdopen(fd, "a", encoding="utf-8") as handle:
-            handle.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        return seq
+        with self._lock:
+            existing = self.events()
+            sequences = {event["seq"] for event in existing}
+            if parent is not None and parent not in sequences:
+                raise ValueError(f"parent sequence does not exist: {parent!r}")
+            seq = max(sequences, default=0) + 1
+            run_id = str(
+                (existing[0].get("run_id") if existing else None)
+                or data.get("run_id")
+                or self.path.stem
+            )
+            event = {
+                "run_id": run_id,
+                "seq": seq,
+                "parent": parent,
+                "kind": kind,
+                "at": datetime.now(timezone.utc).isoformat(),
+                "data": data,
+            }
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+            with os.fdopen(fd, "a", encoding="utf-8") as handle:
+                handle.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            return seq
 
     def events(self) -> list[dict[str, Any]]:
         """Read events, tolerating only an unparseable final line."""
         if not self.path.exists():
             return []
-        lines = self.path.read_text(encoding="utf-8").splitlines()
+        text = self.path.read_text(encoding="utf-8")
+        lines = text.splitlines()
         parsed: list[dict[str, Any]] = []
         for index, line in enumerate(lines):
             try:
                 event = json.loads(line)
             except json.JSONDecodeError:
-                if index == len(lines) - 1:
+                if index == len(lines) - 1 and not text.endswith("\n"):
                     break
                 raise
             if not isinstance(event, dict):
