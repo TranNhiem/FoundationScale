@@ -28,6 +28,7 @@ from foundationscale.agentic_rl.tools import (
     HermesJsonToolCallParser,
     QwenXmlToolCallParser,
     default_tools,
+    edit_tools,
 )
 
 START_ATTEMPTS = 3
@@ -43,7 +44,7 @@ async def evaluate(a: argparse.Namespace) -> dict:
         repetition_penalty=1.0, max_new_tokens=a.max_tokens,
     )  # fmt: skip
     loop = NativeToolLoop(
-        tools=default_tools(),
+        tools=edit_tools() if a.tools == "default_edit" else default_tools(),
         parser=QwenXmlToolCallParser() if a.parser == "qwen_xml" else HermesJsonToolCallParser(),
         sampling=sampling,
         tokenizer=tok,
@@ -162,7 +163,7 @@ async def evaluate(a: argparse.Namespace) -> dict:
     return {
         "model": a.model, "tasks": len(tasks), "samples": a.samples, "measured": len(vals),
         "abstained": len(res) - len(vals), "mean": statistics.fmean(vals) if vals else None,
-        "resolved": sum(v == 1.0 for v in vals), "parser": a.parser,
+        "resolved": sum(v == 1.0 for v in vals), "parser": a.parser, "tools": a.tools,
     }  # fmt: skip
 
 
@@ -178,6 +179,12 @@ def main() -> None:
     p.add_argument("--total-tokens", type=int, default=16000, help="per episode")
     p.add_argument("--concurrency", type=int, default=16)
     p.add_argument("--parser", choices=["qwen_xml", "hermes_json"], default="qwen_xml")
+    p.add_argument(
+        "--tools",
+        choices=["default", "default_edit"],
+        default="default",
+        help="tool set: bash+submit, or the same plus the str_replace file-edit tool",
+    )
     p.add_argument(
         "--partial-credit",
         action="store_true",
