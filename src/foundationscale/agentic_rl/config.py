@@ -345,6 +345,10 @@ class HarnessConfig:
     # Hidden-state world (agentic_rl.host_tools): an engine tool_env served in the trainer
     # process; tools become submit + that world's tools, with NO bash. None = bash/submit.
     tool_world: str | None = None
+    # Per-task world routing: the ALLOWED engine tool_envs; a task opts in via
+    # metadata['tool_world'].
+    # Mutually exclusive with tool_world. Empty (default) = byte-identical legacy behaviour.
+    tool_worlds: tuple[str, ...] = ()
     # ARL-17 context compaction: "off" (default) | "external" | "policy".
     compaction: str = "off"
     compaction_trigger_tokens: int = 24000
@@ -1045,6 +1049,7 @@ def _build_harness(
                 "compaction_max_segments",
                 "compaction_episode_tokens",
                 "tool_world",
+                "tool_worlds",
             }
         ),
         section="harness",
@@ -1116,6 +1121,18 @@ def _build_harness(
             f"exactly submit + the world's tools ('none' would hide them, making the world "
             f"unusable; 'default_edit' file tools have no files without bash)"
         )
+    tool_worlds = _resolve_tool_worlds(section, local_overrides, provenance)
+    if tool_worlds and tool_world is not None:
+        raise AgenticConfigRefusal(
+            "harness.tool_worlds: is set together with harness.tool_world -- use one: tool_world "
+            "makes every task a world task, tool_worlds lets each task opt in via "
+            "metadata['tool_world']"
+        )
+    if tool_worlds and tools_mode != "default":
+        raise AgenticConfigRefusal(
+            f"harness.tool_worlds: is set, but harness.tools={tools_mode!r}: world episodes offer "
+            f"submit + the world's tools and other episodes the default tools"
+        )
     compaction = _resolve_scalar(
         dotted_key="harness.compaction",
         field_name="compaction",
@@ -1156,6 +1173,7 @@ def _build_harness(
         parser=parser,
         tools=tools_mode,
         tool_world=tool_world,
+        tool_worlds=tool_worlds,
         compaction=compaction,
         compaction_trigger_tokens=limits["compaction_trigger_tokens"],
         compaction_keep_turns=limits["compaction_keep_turns"],
@@ -1631,6 +1649,33 @@ def _build_reward(
 # Reward kinds a routed (multi-field) run can route to: the ones whose scorer needs no per-run
 # setup beyond the task's own metadata and share the local tool environment.
 ROUTABLE_KINDS = ("math", "science")
+
+
+def _resolve_tool_worlds(
+    section: Mapping[str, Any],
+    overrides: Mapping[str, Any],
+    provenance: dict[str, Provenance],
+) -> tuple[str, ...]:
+    """``harness.tool_worlds``: an optional list of distinct engine tool_env names."""
+    if "harness.tool_worlds" in overrides:
+        raw, provenance["harness.tool_worlds"] = overrides["harness.tool_worlds"], "cli"
+    elif "tool_worlds" in section:
+        raw, provenance["harness.tool_worlds"] = section["tool_worlds"], "config"
+    else:
+        return ()
+    if isinstance(raw, str):  # a CLI override arrives as text: accept a JSON list
+        with contextlib.suppress(ValueError):
+            raw = json.loads(raw)
+    if (
+        not isinstance(raw, list)
+        or not all(isinstance(w, str) and "@" in w and w for w in raw)
+        or len(set(raw)) != len(raw)
+    ):
+        raise AgenticConfigRefusal(
+            f"harness.tool_worlds: is {_described(raw)}: expected a list of distinct engine "
+            f"tool_env names like ['factory-telemetry@v1', 'factory-telemetry@v3a']"
+        )
+    return tuple(raw)
 
 
 def _resolve_routes(

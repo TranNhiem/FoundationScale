@@ -61,7 +61,7 @@ from foundationscale.agentic_rl.harness.gemma4_protocol import (
     from_hf_tokenizer as gemma4_inline_from_hf,
 )
 from foundationscale.agentic_rl.harness.native_tool_loop import CompactionPolicy, NativeToolLoop
-from foundationscale.agentic_rl.host_tools import EngineWorldTools
+from foundationscale.agentic_rl.host_tools import EngineWorldTools, WorldToolsRegistry
 from foundationscale.agentic_rl.rewards.base import (
     MathRewardFn,
     MusicRewardFn,
@@ -456,9 +456,14 @@ def _build_real_run(config: AgenticRLConfig) -> RolloutHost:
     loop_tools = (
         {"submit": base_tools["submit"], **world.specs()} if world is not None else base_tools
     )
+    # Per-task world routing (harness.tool_worlds): world tasks get submit + their world's tools.
+    world_registry = (
+        WorldToolsRegistry(config.harness.tool_worlds) if config.harness.tool_worlds else None
+    )
     harness = NativeToolLoop(
         tools=loop_tools,
         host_tools=world,
+        world_tools=world_registry,
         parser=_make_parser(config.harness.parser),
         tokenizer=chat_tokenizer,
         sampling=_sampling_params(config),

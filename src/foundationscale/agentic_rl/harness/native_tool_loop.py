@@ -41,6 +41,7 @@ from foundationscale.agentic_rl.harness.base import (
     SegmentOutcome,
 )
 from foundationscale.agentic_rl.harness.gemma4_protocol import Gemma4InlineObservations
+from foundationscale.agentic_rl.host_tools import WorldToolsRegistry
 from foundationscale.agentic_rl.token_trace import (
     ResponseBudgetExhausted,
     TokenTrace,
@@ -332,6 +333,9 @@ class NativeToolLoop(HarnessAdapter):
     # Hidden-state world tools executed in THIS process (agentic_rl.host_tools): every tool name it
     # serves must be in ``tools``. None (default) = only bash/submit have execution bindings.
     host_tools: HostToolBinding | None = None
+    # Optional per-task world routing. Tasks without metadata['tool_world'] retain the default
+    # tools. A world episode receives the registry's cached submit+world set, never default bash.
+    world_tools: WorldToolsRegistry | None = None
 
     def __post_init__(self) -> None:
         """Refuse an empty tool registry or empty identity/role strings.
@@ -365,6 +369,25 @@ class NativeToolLoop(HarnessAdapter):
                     f"NativeToolLoop: field 'host_tools' serves {sorted(served - set(self.tools))} "
                     f"which are not in 'tools' -- a served tool the model is never shown is dead"
                 )
+        if self.world_tools is not None:
+            if not isinstance(self.world_tools, WorldToolsRegistry):
+                raise NativeToolLoopRefusal(
+                    f"NativeToolLoop: field 'world_tools' is {_described(self.world_tools)}: "
+                    f"expected None or a WorldToolsRegistry"
+                )
+            if "submit" not in self.tools:
+                raise NativeToolLoopRefusal(
+                    "NativeToolLoop: field 'world_tools' requires 'submit' in field 'tools' -- "
+                    "world episodes expose submit plus their world tools"
+                )
+            if self.host_tools is not None:
+                legacy_env = getattr(self.host_tools, "env", None)
+                if legacy_env not in self.world_tools:
+                    raise NativeToolLoopRefusal(
+                        f"NativeToolLoop: fields 'host_tools' and 'world_tools' disagree: legacy "
+                        f"world {legacy_env!r} is not in allowed set "
+                        f"{list(self.world_tools.allowed)!r}"
+                    )
         if self.inline_observations is not None and self.compaction is not None:
             raise NativeToolLoopRefusal(
                 "NativeToolLoop: fields 'inline_observations' and 'compaction' are both set: "
@@ -378,6 +401,67 @@ class NativeToolLoop(HarnessAdapter):
                 f"non-empty str -- an unlabelled observation message cannot be "
                 f"attributed to the tool results it carries"
             )
+
+    def _requested_world(self, task: EpisodeTask) -> str | None:
+        """Validate metadata routing without constructing a plugin or generating a token."""
+        metadata = task.metadata or {}
+        if "tool_world" not in metadata:
+            return None
+        value = metadata["tool_world"]
+        if self.world_tools is not None:
+            allowed = self.world_tools.allowed
+        else:
+            legacy_env = getattr(self.host_tools, "env", None)
+            allowed = (legacy_env,) if isinstance(legacy_env, str) else ()
+        field_name = "metadata['tool_world']"
+        if not isinstance(value, str) or not value or "@" not in value:
+            raise NativeToolLoopRefusal(
+                f"run_episode: task {task.uid!r} field {field_name!r} is {_described(value)}: "
+                f"expected a well-formed engine tool_env string like 'factory-telemetry@v3a'; "
+                f"allowed set is {list(allowed)!r}"
+            )
+        if value not in allowed:
+            raise NativeToolLoopRefusal(
+                f"run_episode: task {task.uid!r} field {field_name!r} has value {value!r}, "
+                f"which is not in the allowed set {list(allowed)!r}; appearing in task metadata "
+                f"never enables a world"
+            )
+        return value
+
+    def validate_task_admission(self, task: EpisodeTask) -> None:
+        """Validate metadata for up-front rollout admission; routing errors stay refusals."""
+        self._requested_world(task)
+
+    def _episode_tooling(
+        self,
+        task: EpisodeTask,
+        default_schema: tuple[Mapping[str, Any], ...],
+    ) -> tuple[
+        HostToolBinding | None,
+        Mapping[str, ToolSpec],
+        tuple[Mapping[str, Any], ...],
+        str | None,
+        frozenset[str],
+    ]:
+        """Resolve episode locals; never mutate loop-wide tools or the current host binding."""
+        requested = self._requested_world(task)
+        legacy_env = getattr(self.host_tools, "env", None)
+        if requested is None or self.world_tools is None:
+            # No metadata: legacy/default path. With legacy implicit admission, requested == env.
+            host_names = (
+                frozenset(self.host_tools.specs()) if self.host_tools is not None else frozenset()
+            )
+            resolved = requested or (legacy_env if isinstance(legacy_env, str) else None)
+            return self.host_tools, self.tools, default_schema, resolved, host_names
+        selected = self.world_tools.select(requested, submit=self.tools["submit"])
+        schema = selected.tools_schema if self.advertise_tools else ()
+        return (
+            selected.host_tools,
+            selected.tools,
+            schema,
+            requested,
+            frozenset(selected.specs),
+        )
 
     def _build_prompt(
         self,
@@ -476,8 +560,13 @@ class NativeToolLoop(HarnessAdapter):
         tokenizer call, no tool replay) and the step and wall-clock budgets continue from it.
         """
         episode_start = time.monotonic()
-        tools_schema: tuple[Mapping[str, Any], ...] = (
+        default_schema: tuple[Mapping[str, Any], ...] = (
             tuple(t.to_openai() for t in self.tools.values()) if self.advertise_tools else ()
+        )
+        # Admission and selection precede prompt rendering and the first generated token. These
+        # are episode locals: concurrent episodes cannot change one another's schema or binding.
+        host_tools, episode_tools, tools_schema, resolved_world, host_tool_names = (
+            self._episode_tooling(task, default_schema)
         )
         messages: list[dict[str, Any]] = [dict(m) for m in task.messages]
         trace = TokenTrace(response_length=budget.max_response_tokens)
@@ -619,7 +708,7 @@ class NativeToolLoop(HarnessAdapter):
                     parse_error=(
                         pc.error
                         if pc.error is not None
-                        else (validate_call(pc, self.tools) or _missing_mandatory_argument(pc))
+                        else (validate_call(pc, episode_tools) or _missing_mandatory_argument(pc))
                     ),
                 )
                 for pc in parsed_calls
@@ -725,8 +814,8 @@ class NativeToolLoop(HarnessAdapter):
                             gen_index, call_index, result.exit_code, result.timed_out
                         )
                     observation_parts.append(_format_exec_result(pc.name, result))
-                elif self.host_tools is not None and pc.name in self.host_tools.specs():
-                    world_out = await self.host_tools.call(pc.name, pc.arguments or {}, task)
+                elif host_tools is not None and pc.name in host_tool_names:
+                    world_out = await host_tools.call(pc.name, pc.arguments or {}, task)
                     observation_parts.append(f"[{pc.name}] {world_out}")
                 else:
                     observation_parts.append(
@@ -838,7 +927,9 @@ class NativeToolLoop(HarnessAdapter):
             termination=termination,
             submitted_answer=submitted_answer,
             abstention_reason=abstention_reason,
-            metadata={},
+            metadata=(
+                {"tool_world": resolved_world or "default"} if self.world_tools is not None else {}
+            ),
             segments=tuple(closed),
         )
 
