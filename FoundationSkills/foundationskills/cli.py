@@ -1416,6 +1416,9 @@ def build_parser() -> argparse.ArgumentParser:
     from foundationskills.vetting.cli import add_parser as _add_vet_parser
 
     _add_vet_parser(sub)  # `fskills vet`: the A6.1 third-party skill vetting gate (VG-01..VG-15)
+    from foundationskills.cli_ops import add_parsers as _add_ops_parsers
+
+    _add_ops_parsers(sub)  # fskills release ... / fskills recovery plan (FSK-platform-10/-05)
 
     return parser
 
