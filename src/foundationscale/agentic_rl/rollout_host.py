@@ -57,6 +57,7 @@ from foundationscale.agentic_rl.harness.base import (
     segment_trajectories,
     to_trajectory,
 )
+from foundationscale.agentic_rl.media_sidecar import attach_media_columns
 from foundationscale.agentic_rl.rewards.base import RewardFn
 from foundationscale.agentic_rl.stability import (
     CollapseDetected,
@@ -1007,7 +1008,11 @@ class RolloutHost:
             )
         if self.trace_dir is not None:
             self._write_traces(step, trajectories)
-        batch = flatten(self._expand_segments(trajectories), group_by_harness=self.group_by_harness)
+        expanded = self._expand_segments(trajectories)
+        # MM-1b 2c: optional media columns (only when some row has a sidecar; text runs unchanged).
+        batch = attach_media_columns(
+            flatten(expanded, group_by_harness=self.group_by_harness), expanded
+        )
         print(rollout_summary(step, round0), file=sys.stderr, flush=True)
         if self.guard is not None:
             verdict = self.guard.update(rollout_stats(step, round0))

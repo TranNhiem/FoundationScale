@@ -404,6 +404,18 @@ PENDING_ENROLMENT: dict[str, str] = {
         "tests/agentic_rl/test_chat_media.py, but no mutation row yet proves a dropped id "
         "check would be caught."
     ),
+    "src/foundationscale/agentic_rl/harness/media_render.py": (
+        "MM-1b media prompt renderer (CAS-verified images rendered through the processor's chat "
+        "template, cumulative renders for the inline protocol) and the chat-route client adapter: "
+        "line-covered by tests/agentic_rl/test_media_render.py, but no mutation row yet proves a "
+        "dropped image or tool declaration would be caught."
+    ),
+    "src/foundationscale/agentic_rl/media_sidecar.py": (
+        "MM-1b prompt media sidecars (rollout records CAS refs, processor identity and placeholder "
+        "spans; the trainer re-collates pixels and refuses any mismatch): line-covered by "
+        "tests/agentic_rl/test_media_sidecar.py and test_media_producer.py, but no mutation row "
+        "yet proves a skipped digest or span check would be caught."
+    ),
     "src/foundationscale/agentic_rl/host_tools.py": (
         "hidden-state world tools (engine tool_env executed in the trainer, world rebuilt "
         "from task metadata, no bash in world runs): line-covered by "

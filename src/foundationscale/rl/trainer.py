@@ -61,12 +61,13 @@ from __future__ import annotations
 import json
 import math
 import sys
+from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NoReturn
 
 if TYPE_CHECKING:  # pragma: no cover - typing only, never executed at runtime
-    from collections.abc import Callable, Iterable, Iterator, Sequence
+    from collections.abc import Callable, Iterable, Iterator
 
     import torch
 
@@ -910,57 +911,16 @@ _FLATTENED_PATCH_PAIRS: tuple[tuple[str, str], ...] = (
 def _expand_modality_kwargs_for_group(
     modality_kwargs: dict[str, torch.Tensor], *, group: int, kept_indices: torch.Tensor
 ) -> dict[str, torch.Tensor]:
-    """Expand one row of modality tensors per PROMPT into one per KEPT, grouped row.
+    """Group-expand modality rows, using explicit image blocks when declared."""
+    import torch
 
-    MEASURED (GRPO+images, Qwen3.6-27B/35B-A3B): not every per-image key has
-    one row per prompt. gemma-4's ``pixel_values`` does -- shape
-    ``(n_images, ...)``, one image per row -- so repeating rows ``group``
-    times and narrowing to ``kept_indices`` (both indexed in the SAME
-    group-expanded row space ``group_policy``/``generate()`` use) is exactly
-    right, and is what this function still does for every key with no
-    flattened-patch pairing below.
+    if isinstance(modality_kwargs, _RowModalityKwargs):
+        return _expand_row_media(modality_kwargs, group=group, kept_indices=kept_indices)
 
-    Qwen2-VL/Qwen2.5-VL/Qwen3-VL's own ``pixel_values``, though, is
-    FLATTENED PATCHES across the whole encoded chunk: shape
-    ``(sum_i patches_i, patch_dim)``, with ``image_grid_thw`` (shape
-    ``(n_images, 3)``, each row ``(t, h, w)``) giving each image's own
-    ``patches_i = t*h*w`` contiguous block length. Row-wise
-    ``repeat_interleave``/``index_select`` on that tensor slices by RAW
-    PATCH position, not by image -- MEASURED, confirmed by printing shapes
-    at this exact call site before this fix existed: two images with patch
-    counts ``[320, 288]`` (608 total rows) and ``kept_indices=[0, 1]`` (both
-    group-expanded rows mapping to prompt 0) produced a 2-row
-    ``pixel_values`` (two individual duplicated PATCHES, not prompt 0's 320)
-    against an ``image_grid_thw`` still correctly claiming 2 images of 320
-    patches each (640) -- exactly the
-    ``RuntimeError: size of tensor a (2) must match b (640)`` the vision
-    tower's position-embedding add raised.
-
-    The fix: for a (value, count) pair whose value width equals the count
-    tensor's ``prod(-1).sum()`` -- i.e. is genuinely flattened patches, not
-    coincidentally already per-row -- the ORIGINAL per-image block
-    boundaries are read off ``image_grid_thw`` (cumulative ``prod(-1)``), and
-    each KEPT, group-expanded row's own image block (``kept_indices //
-    group`` recovers the original image index: ONE image per prompt is this
-    plane's only declared shape, the same arithmetic ``group_ids`` already
-    uses) is concatenated in order -- never repeated/selected by raw patch
-    position. ``image_grid_thw`` itself is expanded the same row-wise way
-    every other per-image key is (its own width IS one row per image), so
-    the two stay in lockstep by construction, not by coincidence.
-
-    WHAT IS NOT CLAIMED: more than one image per prompt. A future corpus
-    declaring that would need ``kept_indices // group`` replaced with a real
-    per-prompt image-count mapping; this function has no such input and
-    would mis-divide silently, which is why the shape-equality test above is
-    the ONLY detector -- a family whose flattened-patch total does not match
-    is left on the per-row path rather than guessed into this one.
-    """
-    import torch  # function-local: see module docstring
-
+    # Legacy flattened-patch dictionary path: intentionally unchanged.
     flattened_keys: set[str] = set()
     expanded: dict[str, torch.Tensor] = {}
     source_images = torch.div(kept_indices, group, rounding_mode="floor")
-
     for value_key, count_key in _FLATTENED_PATCH_PAIRS:
         value = modality_kwargs.get(value_key)
         counts = modality_kwargs.get(count_key)
@@ -968,9 +928,6 @@ def _expand_modality_kwargs_for_group(
             continue
         patch_counts = counts.prod(dim=-1).to(torch.long)
         if int(value.shape[0]) != int(patch_counts.sum().item()):
-            # Not actually flattened patches on this family/build (e.g.
-            # already per-row) -- left for the generic path below rather
-            # than block-expanded on a guess.
             continue
         offsets = torch.cumsum(torch.cat([patch_counts.new_zeros(1), patch_counts]), dim=0)
         blocks = [value[offsets[i] : offsets[i + 1]] for i in source_images.tolist()]
@@ -978,52 +935,25 @@ def _expand_modality_kwargs_for_group(
             torch.cat(blocks, dim=0) if blocks else value.new_zeros((0, *value.shape[1:]))
         )
         expanded[count_key] = counts.index_select(0, source_images)
-        flattened_keys.add(value_key)
-        flattened_keys.add(count_key)
-
+        flattened_keys.update((value_key, count_key))
     for key, value in modality_kwargs.items():
-        if key in flattened_keys:
-            continue
-        expanded[key] = value.repeat_interleave(group, dim=0).index_select(0, kept_indices)
-
+        if key not in flattened_keys:
+            expanded[key] = value.repeat_interleave(group, dim=0).index_select(0, kept_indices)
     return expanded
 
 
 def _narrow_modality_kwargs_by_row(
     modality_kwargs: dict[str, torch.Tensor], *, start: int, end: int
 ) -> dict[str, torch.Tensor]:
-    """Row-range-narrow modality tensors, treating flattened-patch keys as BLOCKS.
+    """Materialize one scoring micro-batch, or retain legacy dict behavior."""
+    import torch
 
-    MEASURED (GRPO+images, Qwen3.6-27B/35B-A3B, ``logprob_micro_batch``
-    slicing): after :func:`_expand_modality_kwargs_for_group`,
-    ``image_grid_thw``/``video_grid_thw`` has exactly ONE row per kept
-    training row -- ``forward_logprob_slice``'s plain
-    ``value.narrow(0, start, end - start)`` is already correct for it, the
-    same as ``input_ids``/``attention``. Its paired flattened-patch value
-    (``pixel_values``/``pixel_values_videos``) is still the concatenation of
-    each row's own patch BLOCK in row order; row-wise narrowing it the same
-    way truncates to the first ``end - start`` raw PATCHES, not the patches
-    belonging to rows ``[start, end)``. MEASURED on GPU: a 1-row logprob
-    slice over a 320-patch image produced a 1-patch ``hidden_states`` against
-    a 320-patch ``pos_embeds`` inside the vision tower's position-embedding
-    add (``RuntimeError: size of tensor a (1) must match b (320)``; a 2-row
-    slice gave ``(2)`` vs ``(640)``) -- the SAME flattened-vs-per-row
-    confusion :func:`_expand_modality_kwargs_for_group` closes for the
-    group-expansion step, recurring here at the micro-batch-slicing step.
+    if isinstance(modality_kwargs, _RowModalityKwargs):
+        return modality_kwargs._materialize_rows(start, end)
 
-    The fix: for a (value, count) pair whose value width equals the count
-    tensor's ``prod(-1).sum()``, the per-row block boundaries are read off
-    the count tensor (cumulative ``prod(-1)``, already in row order by
-    construction) and the SINGLE contiguous span covering rows
-    ``[start, end)`` is sliced out -- no gather needed, unlike the
-    group-expansion step, because the blocks are already laid out in that
-    exact order.
-    """
-    import torch  # function-local: see module docstring
-
+    # Legacy flattened-patch dictionary path: intentionally unchanged.
     narrowed: dict[str, torch.Tensor] = {}
     patch_keys: set[str] = set()
-
     for value_key, count_key in _FLATTENED_PATCH_PAIRS:
         value = modality_kwargs.get(value_key)
         counts = modality_kwargs.get(count_key)
@@ -1035,12 +965,9 @@ def _narrow_modality_kwargs_by_row(
         offsets = torch.cumsum(torch.cat([patch_counts.new_zeros(1), patch_counts]), dim=0)
         narrowed[value_key] = value[int(offsets[start].item()) : int(offsets[end].item())]
         patch_keys.add(value_key)
-
     for key, value in modality_kwargs.items():
-        if key in patch_keys:
-            continue
-        narrowed[key] = value.narrow(0, start, end - start)
-
+        if key not in patch_keys:
+            narrowed[key] = value.narrow(0, start, end - start)
     return narrowed
 
 
@@ -1388,6 +1315,10 @@ class RLTrainConfig:
     # same partial-declaration doctrine as adapter_*/video_* above.
     audio_column: str | None = None
     audio_language: str | None = None
+    # MM-1b: content-addressed media store for rollout rows that carry a
+    # ``media_sidecar``. Setting it declares the run media-bearing BEFORE the
+    # model loads, so auto-class selection and the exit-96 pixel check apply.
+    media_cas_root: str | None = None
     # Declared adapter mode. None means FULL FINE-TUNE, stated as data rather
     # than implied by the absence of peft wiring -- the SAME convention
     # train/loop.py's SFT plane uses. Every adapter_* knob is None by default,
@@ -1919,13 +1850,22 @@ class RLTrainer:
                 prompt_surface = resolve_audio_surface(self.config.model)
                 needs_images = False
             else:
-                needs_images = any(sample.images for sample in samples)
+                needs_images = any(sample.images for sample in samples) or (
+                    self.config.media_cas_root is not None
+                )
                 prompt_surface = resolve_prompt_surface(self.config.model, needs_images)
             tokenizer = (
                 prompt_surface.surface
                 if prompt_surface.kind == "tokenizer"
                 else prompt_surface.surface.tokenizer
             )
+            # MM-1b: rows carrying a media_sidecar are re-rendered from the CAS
+            # with this exact processor; _one_step_rows fails closed without it.
+            self._needs_images = needs_images
+            self._media_processor = (
+                prompt_surface.surface if prompt_surface.kind != "tokenizer" else None
+            )
+            self._media_cas_root = self.config.media_cas_root
         except Exception as exc:  # noqa: BLE001 -- load surface failure is a refusal
             _refuse_exit_96(f"tokenizer load failed for {self.config.model!r}: {exc}")
 
@@ -3381,26 +3321,7 @@ class RLTrainer:
         pad_token_id: int,
         ctx: Any = None,
     ) -> StepReport | None:
-        """One step over an externally generated multi-turn ``ExperienceBatch``.
-
-        WHAT IS CLAIMED: ``_planes_from_batch`` builds the kept planes and
-        ``_priced_tail`` prices them -- the SAME pricing the built-in
-        encode -> generate -> decode -> score leg uses from the kept rows
-        onward. Old logprobs are recomputed under ``torch.no_grad()`` inside
-        ``_priced_tail``; the batch's own ``rollout_logprobs`` column (if any)
-        is never read here or passed to it. A rank left with 0 kept rows
-        while a peer rank still has rows participates with a zero-weight
-        dummy row and votes UNMEASURED, in the same spirit as the built-in
-        leg's null-rank dummy -- this lane has no ``generated`` tensor to
-        borrow a row from, so the dummy is built fresh. A step where EVERY
-        rank's batch is empty after abstention-dropping is UNMEASURED and
-        returns ``None``, naming the same voice the built-in leg uses.
-
-        WHAT IS NOT CLAIMED: that any particular step produces a report, or
-        that a malformed row (mask/response length mismatch, or an
-        all-zero-supervision batch) is tolerated -- ``_planes_from_batch``
-        refuses those loudly rather than returning here.
-        """
+        """Price external rows with identical media for old/current/reference legs."""
         import torch
 
         from foundationscale.rl.distributed import DistContext, agree_all
@@ -3410,49 +3331,65 @@ class RLTrainer:
                 rank=0, world_size=1, local_rank=0, device=device, is_distributed=False
             )
 
-        # The 6th element (kept_row_indices) maps surviving rows back onto the
-        # original batch; nothing in this tail needs that map, so it is read
-        # here only to keep the tuple contract honest, under a `_`-prefixed
-        # name ruff's unused-local check treats as deliberate.
-        kept_sequences, response_mask, attention, rewards, group_ids, _kept_row_indices = (
-            self._planes_from_batch(batch, device=device, pad_token_id=pad_token_id)
+        # Fail closed even if a future caller bypasses
+        # _load_external_rollout_model. Normal media loading has already set this
+        # flag before auto-class selection and the loader's exit-96 check.
+        if _batch_declares_media(batch) and not getattr(self, "_needs_images", False):
+            raise TrainerRefusal(
+                "media_sidecar: media batch reached scoring without needs_images=True "
+                "during pre-load corpus classification"
+            )
+
+        (
+            kept_sequences,
+            response_mask,
+            attention,
+            rewards,
+            group_ids,
+            kept_row_indices,
+        ) = self._planes_from_batch(batch, device=device, pad_token_id=pad_token_id)
+        modality_kwargs = self._media_kwargs_from_batch(
+            batch,
+            kept_row_indices=kept_row_indices,
+            kept_sequences=kept_sequences,
+            device=device,
+            scoring_copies=2 + int(ref_model is not None),
         )
         shaping_plane = self._shaping_plane_from_batch(
-            batch, objective, kept_row_indices=_kept_row_indices, response_mask=response_mask
+            batch, objective, kept_row_indices=kept_row_indices, response_mask=response_mask
         )
-        episode_ids = self._episode_ids_from_batch(batch, kept_row_indices=_kept_row_indices)
+        episode_ids = self._episode_ids_from_batch(batch, kept_row_indices=kept_row_indices)
+
         n_rows = int(kept_sequences.shape[0])
         null_rank = False
         every_rank_empty = agree_all(n_rows == 0, ctx)
         if n_rows == 0 and not every_rank_empty:
             null_rank = True
-            # No `generated` tensor exists on this lane to borrow row 0 from
-            # the way the built-in leg's null-rank dummy does: build the
-            # smallest participating row instead. Width 2 keeps target_ids
-            # non-empty, attention 1 everywhere keeps the forward well
-            # defined, and an all-zero response_mask supervises nothing even
-            # before null_rank zeroes the loss below.
             kept_sequences = torch.full((1, 2), pad_token_id, dtype=torch.long, device=device)
             attention = torch.ones((1, 2), dtype=torch.long, device=device)
             response_mask = torch.zeros((1, 1), dtype=torch.float32, device=device)
             rewards = torch.zeros((1,), dtype=torch.float32, device=device)
             group_ids = ["null-rank-dummy"]
+            modality_kwargs = {}
             print(
-                f"[trainer] step {step} rank {ctx.rank}: "
-                "0 row(s) survived _planes_from_batch on this rank; others "
-                "kept rows -- participating with zero loss (UNMEASURED here)",
+                f"[trainer] step {step} rank {ctx.rank}: 0 row(s) survived "
+                "_planes_from_batch on this rank; others kept rows -- participating "
+                "with zero loss (UNMEASURED here)",
                 file=sys.stderr,
             )
         if n_rows == 0 and every_rank_empty:
             print(
                 f"UNMEASURED step {step}: 0 of {len(batch)} row(s) survived "
-                f"_planes_from_batch on every rank; every rollout abstained, "
-                f"so the step carries no reward at all. No gradient exists to "
-                f"take, so no step is claimed.",
+                f"_planes_from_batch on every rank; every rollout abstained, so the "
+                "step carries no reward at all. No gradient exists to take, so no "
+                "step is claimed.",
                 file=sys.stderr,
             )
             return None
 
+        # _priced_tail expands/narrows this one object and supplies each resulting
+        # micro-batch dict to policy-old, policy-current and reference forwards.
+        # No leg receives {}, a re-collated copy, or separately narrowed media.
         return self._priced_tail(
             step=step,
             model=model,
@@ -3465,13 +3402,106 @@ class RLTrainer:
             kept_sequences=kept_sequences,
             response_mask=response_mask,
             attention=attention,
-            modality_kwargs={},
+            modality_kwargs=modality_kwargs,
             rewards=rewards,
             group_ids=group_ids,
             null_rank=null_rank,
             rows=None,
             shaping_plane=None if null_rank else shaping_plane,
             episode_ids=None if null_rank else episode_ids,
+        )
+
+    def _media_kwargs_from_batch(
+        self,
+        batch: ExperienceBatch,
+        *,
+        kept_row_indices: Sequence[int],
+        kept_sequences: torch.Tensor,
+        device: str,
+        scoring_copies: int = 3,
+    ) -> dict[str, torch.Tensor]:
+        from foundationscale.agentic_rl.media_sidecar import prompt_ids_digest
+
+        # Byte-compatible text-only fast path: no processor/CAS access, no tensor
+        # allocation, no RNG consumption, and the same ordinary {} as before.
+        sidecars = _batch_media_column(batch)
+        if sidecars is None:
+            return {}
+
+        if len(sidecars) != len(batch):
+            raise TrainerRefusal(
+                f"media_sidecar: {len(sidecars)} entries for {len(batch)} batch rows"
+            )
+        if not kept_row_indices:
+            return _RowModalityKwargs(device=device, scoring_copies=scoring_copies)
+
+        processor = getattr(self, "_media_processor", None)
+        cas_root = getattr(self, "_media_cas_root", None)
+        prompt_column = batch.column("prompt_token_ids")
+        modalities = _optional_batch_column(batch, "media_modality")
+        text_digests = _optional_batch_column(batch, "media_prompt_ids_sha256")
+        task_uids = _optional_batch_column(batch, "task_uid")
+        prompt_uids = batch.column("prompt_ids")
+
+        rows: list[tuple[dict[str, torch.Tensor], int]] = []
+        prompt_widths: list[int] = []
+        for batch_row in kept_row_indices:
+            sidecar = sidecars[batch_row]
+            if isinstance(sidecar, (str, Mapping)):
+                # Serialized form (trace replay / external rows): decode, never trust shape.
+                from foundationscale.agentic_rl.media_sidecar import PromptMediaSidecar
+
+                sidecar = PromptMediaSidecar.from_json(
+                    json.loads(sidecar) if isinstance(sidecar, str) else sidecar
+                )
+            expected = tuple(prompt_column[batch_row])
+            prompt_widths.append(len(expected))
+            declared = None if modalities is None else str(modalities[batch_row]).lower()
+            uid = task_uids[batch_row] if task_uids is not None else prompt_uids[batch_row]
+
+            if declared in {"audio", "video"}:
+                raise TrainerRefusal(
+                    f"media_sidecar: task_uid={uid!r} batch row {batch_row} declares "
+                    f"unsupported modality {declared!r}"
+                )
+
+            if sidecar is None:
+                recorded_digest = None if text_digests is None else text_digests[batch_row]
+                if (
+                    declared != "text"
+                    or not isinstance(recorded_digest, str)
+                    or recorded_digest != prompt_ids_digest(expected)
+                ):
+                    raise TrainerRefusal(
+                        f"media_sidecar: task_uid={uid!r} batch row {batch_row} has "
+                        "no sidecar and no validated text/zero-image declaration; "
+                        "None is not proof that a media row is text-only"
+                    )
+                rows.append(({}, 0))
+                continue
+
+            if declared not in {None, "image"}:
+                raise TrainerRefusal(
+                    f"media_sidecar: task_uid={uid!r} batch row {batch_row} has an "
+                    f"image sidecar but media_modality={declared!r}"
+                )
+            if processor is None:
+                raise TrainerRefusal("media_processor: required by a media_sidecar row")
+            if not cas_root:
+                raise TrainerRefusal("media_cas_root: required by a media_sidecar row")
+            from foundationscale.agentic_rl.media_sidecar import recompute_modality_kwargs
+
+            rows.append(recompute_modality_kwargs(sidecar, processor, cas_root, expected))
+
+        return _collate_media_rows(
+            rows,
+            prompt_widths=prompt_widths,
+            sequence_width=int(kept_sequences.shape[1]),
+            device=device,
+            max_expanded_patches=getattr(self, "media_max_expanded_patches", 4_000_000),
+            max_expanded_elements=getattr(self, "media_max_expanded_elements", 1_000_000_000),
+            max_scoring_bytes=getattr(self, "media_max_scoring_bytes", 8 * 1024**3),
+            scoring_copies=scoring_copies,
         )
 
     @staticmethod
@@ -4199,3 +4229,411 @@ def _loss_components(
 # Sanity: BatchRefusal is imported so a caller can catch the tensor plane's
 # refusals through this module without importing torch.
 _ = (BatchRefusal, StepReportRefusal)
+
+
+class _RowModalityKwargs(dict[str, Any]):  # values are torch.Tensor (lazy import)
+    """Source-row media on CPU, with lazy group expansion and explicit key kinds.
+
+    Per-image values in an expanded instance are deliberately absent from the
+    dict. They are materialized only by _narrow_modality_kwargs_by_row, after
+    the scoring micro-batch is known. Consequently no step-sized expanded pixel
+    tensor is ever allocated.
+    """
+
+    def __init__(
+        self,
+        values: Mapping[str, torch.Tensor] | None = None,
+        *,
+        row_blocks: Mapping[str, tuple[tuple[int, int], ...]] | None = None,
+        image_counts: Sequence[int] = (),
+        key_kinds: Mapping[str, str] | None = None,
+        device: str = "cpu",
+        source: _RowModalityKwargs | None = None,
+        source_rows: Sequence[int] | None = None,
+        max_expanded_patches: int | None = 4_000_000,
+        max_expanded_elements: int | None = 1_000_000_000,
+        max_scoring_bytes: int | None = 8 * 1024**3,
+        scoring_copies: int = 3,
+    ) -> None:
+        super().__init__(values or {})
+        self.row_blocks = dict(row_blocks or {})
+        self.image_counts = tuple(image_counts)
+        self.key_kinds = dict(key_kinds or {})
+        self.device = device
+        self._source = source
+        self._source_rows = None if source_rows is None else tuple(source_rows)
+        self.max_expanded_patches = max_expanded_patches
+        self.max_expanded_elements = max_expanded_elements
+        self.max_scoring_bytes = max_scoring_bytes
+        self.scoring_copies = max(1, int(scoring_copies))
+
+    def _materialize_rows(self, start: int, end: int) -> _RowModalityKwargs:
+        """Materialize exactly rows [start, end), transferring no other pixels."""
+        import torch
+
+        n_rows = len(self.image_counts)
+        if not 0 <= start <= end <= n_rows:
+            raise TrainerRefusal(
+                f"media_sidecar: invalid row narrow [{start}, {end}) for {n_rows} rows"
+            )
+
+        source = self._source if self._source is not None else self
+        if source._source is not None:
+            raise TrainerRefusal("media_sidecar: nested lazy expansions are not supported")
+        selected = (
+            self._source_rows[start:end]
+            if self._source_rows is not None
+            else tuple(range(start, end))
+        )
+        length = end - start
+
+        # Admission is per scoring micro-batch. scoring_copies accounts for
+        # policy-old, policy-current and, when installed, reference scoring.
+        expanded_patches = 0
+        expanded_elements = 0
+        estimated_bytes = 0
+        flattened_value_keys = {pair[0] for pair in _FLATTENED_PATCH_PAIRS}
+        for key, kind in self.key_kinds.items():
+            value = source[key]
+            if kind == "token":
+                estimated_bytes += length * value[0:1].numel() * value.element_size()
+                continue
+            row_spans = source.row_blocks[key]
+            width = sum(row_spans[row][1] - row_spans[row][0] for row in selected)
+            elements = width * int(torch.Size(value.shape[1:]).numel())
+            estimated_bytes += elements * value.element_size()
+            if key in flattened_value_keys:
+                expanded_patches += width
+                expanded_elements += elements
+
+        estimated_bytes *= self.scoring_copies
+        if self.max_expanded_patches is not None and expanded_patches > self.max_expanded_patches:
+            raise TrainerRefusal(
+                f"media_sidecar: scoring micro-batch [{start}, {end}) expands to "
+                f"{expanded_patches} patches, above media_max_expanded_patches="
+                f"{self.max_expanded_patches}; reduce logprob_micro_batch or the "
+                "number/size of images per row"
+            )
+        if (
+            self.max_expanded_elements is not None
+            and expanded_elements > self.max_expanded_elements
+        ):
+            raise TrainerRefusal(
+                f"media_sidecar: scoring micro-batch [{start}, {end}) expands to "
+                f"{expanded_elements} flattened pixel elements, above "
+                f"media_max_expanded_elements={self.max_expanded_elements}"
+            )
+        if self.max_scoring_bytes is not None and estimated_bytes > self.max_scoring_bytes:
+            raise TrainerRefusal(
+                f"media_sidecar: estimated old/current/reference scoring media peak "
+                f"for rows [{start}, {end}) is {estimated_bytes} bytes "
+                f"({self.scoring_copies} scoring copies), above "
+                f"media_max_scoring_bytes={self.max_scoring_bytes}"
+            )
+
+        narrowed: dict[str, torch.Tensor] = {}
+        narrowed_blocks: dict[str, tuple[tuple[int, int], ...]] = {}
+        for key, kind in self.key_kinds.items():
+            value = source[key]
+            if kind == "token":
+                token_values = self[key] if self._source is not None else value
+                narrowed[key] = token_values.narrow(0, start, length).to(self.device)
+                continue
+
+            source_spans = source.row_blocks[key]
+            widths = [source_spans[row][1] - source_spans[row][0] for row in selected]
+            output = value.new_empty((sum(widths), *value.shape[1:]), device=self.device)
+            spans: list[tuple[int, int]] = []
+            cursor = 0
+            for row, width in zip(selected, widths, strict=True):
+                lo, hi = source_spans[row]
+                if width:
+                    # copy_ accepts CPU source -> accelerator destination and
+                    # avoids a temporary device tensor for every image block.
+                    output[cursor : cursor + width].copy_(value[lo:hi])
+                spans.append((cursor, cursor + width))
+                cursor += width
+            narrowed[key] = output
+            narrowed_blocks[key] = tuple(spans)
+
+        return _RowModalityKwargs(
+            narrowed,
+            row_blocks=narrowed_blocks,
+            image_counts=self.image_counts[start:end],
+            key_kinds=self.key_kinds,
+            device=self.device,
+            max_expanded_patches=self.max_expanded_patches,
+            max_expanded_elements=self.max_expanded_elements,
+            max_scoring_bytes=self.max_scoring_bytes,
+            scoring_copies=self.scoring_copies,
+        )
+
+
+def _batch_declares_media(batch: ExperienceBatch) -> bool:
+    """Read the corpus declaration, including declarations with zero samples."""
+    if _batch_media_column(batch) is not None:
+        return True
+    if bool(getattr(batch, "media_declared", False)):
+        return True
+    declaration = getattr(batch, "media_declaration", None)
+    return declaration in {"image", "images", "media", "mixed"}
+
+
+def _optional_batch_column(batch: ExperienceBatch, name: str) -> Sequence[Any] | None:
+    try:
+        return batch.column(name)
+    except KeyError:
+        return None
+
+
+def _batch_media_column(batch: ExperienceBatch) -> Sequence[Any] | None:
+    return _optional_batch_column(batch, "media_sidecar")
+
+
+def _batch_needs_images(
+    batch: ExperienceBatch,
+    *,
+    samples: Sequence[Any] | None = None,
+    declared_media: bool = False,
+) -> bool:
+    """Compute needs_images before auto-class selection or model construction.
+
+    A sidecar column is itself a corpus-level declaration, so samples=[] does
+    not erase it. Row iteration is only a compatibility fallback for callers
+    whose older ExperienceBatch has no declaration fields.
+    """
+    if declared_media or _batch_declares_media(batch):
+        return True
+
+    modalities = _optional_batch_column(batch, "media_modality")
+    if modalities is not None and any(
+        str(value).lower() in {"image", "images", "media", "mixed"} for value in modalities
+    ):
+        return True
+
+    for sample in samples or ():
+        if isinstance(sample, Mapping):
+            if sample.get("media_sidecar") is not None or sample.get("media_declared", False):
+                return True
+        elif getattr(sample, "media_sidecar", None) is not None or getattr(
+            sample, "media_declared", False
+        ):
+            return True
+    return False
+
+
+def _load_external_rollout_model(
+    owner: Any,
+    batch: ExperienceBatch,
+    *,
+    samples: Sequence[Any] | None,
+    declared_media: bool,
+    loader: Callable[..., Any],
+    **loader_kwargs: Any,
+) -> Any:
+    """Run the existing loader with media classification fixed in advance.
+
+    loader is the existing model-loading closure. Its needs_images argument
+    controls the existing AutoModelForImageTextToText auto-class selection and
+    the existing pixel-capability/exit-96 check; this wrapper adds no second
+    capability check and no alternative model-class registry.
+    """
+    needs_images = _batch_needs_images(batch, samples=samples, declared_media=declared_media)
+    owner._needs_images = needs_images
+    return loader(needs_images=needs_images, **loader_kwargs)
+
+
+def _collate_media_rows(
+    rows: Sequence[tuple[dict[str, torch.Tensor], int]],
+    *,
+    prompt_widths: Sequence[int],
+    sequence_width: int,
+    device: str,
+    max_expanded_patches: int | None = 4_000_000,
+    max_expanded_elements: int | None = 1_000_000_000,
+    max_scoring_bytes: int | None = 8 * 1024**3,
+    scoring_copies: int = 3,
+) -> _RowModalityKwargs:
+    """Collate CPU source rows using declared semantics, never shape heuristics."""
+    import torch
+
+    from foundationscale.agentic_rl.media_sidecar import (
+        MediaSidecarRefusal,
+        modality_key_kind,
+    )
+
+    if len(rows) != len(prompt_widths):
+        raise TrainerRefusal(
+            f"media_sidecar: {len(rows)} recomputed rows for {len(prompt_widths)} prompt widths"
+        )
+
+    keys = sorted({key for values, _ in rows for key in values})
+    key_kinds: dict[str, str] = {}
+    for row, (values, _image_count) in enumerate(rows):
+        declared_modality = getattr(values, "modality", "image")
+        if declared_modality != "image":
+            raise TrainerRefusal(
+                f"media_sidecar: row {row} declares modality "
+                f"{declared_modality!r}; audio/video are refused before collation"
+            )
+        declared_kinds = getattr(values, "key_kinds", {})
+        for key in values:
+            try:
+                kind = declared_kinds.get(key) or modality_key_kind(key)
+            except MediaSidecarRefusal as exc:
+                raise TrainerRefusal(f"media_sidecar: row {row}: {exc}") from exc
+            if kind not in {"token", "image"}:
+                raise TrainerRefusal(
+                    f"media_sidecar: row {row} key {key!r} has invalid kind {kind!r}"
+                )
+            previous = key_kinds.setdefault(key, kind)
+            if previous != kind:
+                raise TrainerRefusal(
+                    f"media_sidecar: key {key!r} is {previous!r} in one row and "
+                    f"{kind!r} in row {row}"
+                )
+
+    output: dict[str, torch.Tensor] = {}
+    blocks: dict[str, tuple[tuple[int, int], ...]] = {}
+    for key in keys:
+        kind = key_kinds[key]
+        first_row = next(row for row, (values, _) in enumerate(rows) if key in values)
+        first = rows[first_row][0][key]
+        if not isinstance(first, torch.Tensor):
+            raise TrainerRefusal(f"media_sidecar: modality key {key!r} is not a tensor")
+
+        if kind == "token":
+            aligned = first.new_zeros((len(rows), sequence_width), device="cpu")
+            for row, ((values, image_count), prompt_width) in enumerate(
+                zip(rows, prompt_widths, strict=True)
+            ):
+                value = values.get(key)
+                if value is None:
+                    if image_count:
+                        raise TrainerRefusal(
+                            f"media_sidecar: row {row} lacks per-token key {key!r}"
+                        )
+                    continue
+                if value.dim() != 2 or value.shape[0] != 1 or int(value.shape[1]) != prompt_width:
+                    raise TrainerRefusal(
+                        f"media_sidecar: row {row} per-token key {key!r} has shape "
+                        f"{tuple(value.shape)}, expected (1, {prompt_width})"
+                    )
+                # Only explicitly declared per-token keys receive generated-text
+                # columns. image_grid_thw can therefore never collide here.
+                aligned[row, :prompt_width] = value[0].detach().to("cpu")
+            output[key] = aligned
+            continue
+
+        pieces: list[torch.Tensor] = []
+        spans: list[tuple[int, int]] = []
+        cursor = 0
+        for row, (values, image_count) in enumerate(rows):
+            value = values.get(key)
+            if value is None:
+                if image_count:
+                    raise TrainerRefusal(f"media_sidecar: row {row} lacks per-image key {key!r}")
+                spans.append((cursor, cursor))
+                continue
+
+            expected_width = image_count
+            for value_key, count_key in _FLATTENED_PATCH_PAIRS:
+                if key != value_key or count_key not in values:
+                    continue
+                patch_width = int(values[count_key].prod(dim=-1).sum().item())
+                # Support both Qwen flattened patches and families whose
+                # pixel_values already has one row per image.
+                if int(value.shape[0]) == patch_width or patch_width != image_count:
+                    expected_width = patch_width
+            if int(value.shape[0]) != expected_width:
+                raise TrainerRefusal(
+                    f"media_sidecar: row {row} per-image key {key!r} has "
+                    f"{value.shape[0]} entries, expected {expected_width} "
+                    f"for image_count={image_count}"
+                )
+            if key.endswith("_grid_thw") and (value.dim() != 2 or value.shape[1] != 3):
+                raise TrainerRefusal(
+                    f"media_sidecar: row {row} key {key!r} must have shape "
+                    f"(n_images, 3), got {tuple(value.shape)}"
+                )
+
+            # No .to(device) and no sequence-axis operation for image blocks.
+            pieces.append(value.detach().to("cpu"))
+            spans.append((cursor, cursor + expected_width))
+            cursor += expected_width
+
+        output[key] = (
+            torch.cat(pieces, dim=0)
+            if pieces
+            else first.new_zeros((0, *first.shape[1:]), device="cpu")
+        )
+        blocks[key] = tuple(spans)
+
+    return _RowModalityKwargs(
+        output,
+        row_blocks=blocks,
+        image_counts=[count for _, count in rows],
+        key_kinds=key_kinds,
+        device=device,
+        max_expanded_patches=max_expanded_patches,
+        max_expanded_elements=max_expanded_elements,
+        max_scoring_bytes=max_scoring_bytes,
+        scoring_copies=scoring_copies,
+    )
+
+
+def _expand_row_media(
+    modality_kwargs: _RowModalityKwargs, *, group: int, kept_indices: torch.Tensor
+) -> _RowModalityKwargs:
+    """Expand row metadata and token tensors; keep pixel expansion lazy."""
+    import torch
+
+    if modality_kwargs._source is not None:
+        raise TrainerRefusal("media_sidecar: cannot group-expand an expanded media object")
+    if group <= 0:
+        raise TrainerRefusal(f"media_sidecar: invalid group={group}")
+
+    kept = kept_indices.detach().to(device="cpu", dtype=torch.long)
+    sources = torch.div(kept, group, rounding_mode="floor").tolist()
+    n_rows = len(modality_kwargs.image_counts)
+    if any(source < 0 or source >= n_rows for source in sources):
+        raise TrainerRefusal(f"media_sidecar: kept_indices expand past {n_rows} source rows")
+
+    expanded: dict[str, torch.Tensor] = {}
+    for key, kind in modality_kwargs.key_kinds.items():
+        if kind != "token":
+            continue
+        value = modality_kwargs[key]
+        source_index = torch.tensor(sources, dtype=torch.long, device=value.device)
+        expanded[key] = value.index_select(0, source_index)
+        # Postcondition: row j is source row sources[j], not kept_indices[j].
+        for row, source in enumerate(sources):
+            if not torch.equal(expanded[key][row], value[source]):
+                raise TrainerRefusal(
+                    f"media_sidecar: expansion postcondition failed for {key!r} "
+                    f"at expanded row {row}, source row {source}"
+                )
+
+    expanded_blocks: dict[str, tuple[tuple[int, int], ...]] = {}
+    for key, source_spans in modality_kwargs.row_blocks.items():
+        spans: list[tuple[int, int]] = []
+        cursor = 0
+        for source in sources:
+            lo, hi = source_spans[source]
+            spans.append((cursor, cursor + hi - lo))
+            cursor += hi - lo
+        expanded_blocks[key] = tuple(spans)
+
+    return _RowModalityKwargs(
+        expanded,
+        row_blocks=expanded_blocks,
+        image_counts=[modality_kwargs.image_counts[source] for source in sources],
+        key_kinds=modality_kwargs.key_kinds,
+        device=modality_kwargs.device,
+        source=modality_kwargs,
+        source_rows=sources,
+        max_expanded_patches=modality_kwargs.max_expanded_patches,
+        max_expanded_elements=modality_kwargs.max_expanded_elements,
+        max_scoring_bytes=modality_kwargs.max_scoring_bytes,
+        scoring_copies=modality_kwargs.scoring_copies,
+    )

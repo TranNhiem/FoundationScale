@@ -447,6 +447,36 @@ def _stability_guard(config: AgenticRLConfig) -> StabilityGuard | None:
     )
 
 
+def _media_renderer(config: AgenticRLConfig, load_processor: Any = None) -> Any:
+    """MM-1b: the rollout-side image renderer, wired from ``trainer.media_cas_root``.
+
+    One key drives both sides -- the harness renders prompt images from that CAS and the
+    trainer re-collates pixels from the same CAS -- so the two cannot disagree on where the
+    bytes live. ``None`` (no media_cas_root) leaves the harness text-only, and a task row
+    carrying ``prompt_media`` is then refused by NativeToolLoop rather than silently
+    stripped of its images.
+    """
+    cas_root = config.trainer.get("media_cas_root")
+    if cas_root is None:
+        return None
+    if config.harness.parser != "gemma4":
+        raise AgenticConfigRefusal(
+            f"trainer.media_cas_root is set but harness.parser is {config.harness.parser!r}: "
+            "media episodes require the gemma4 parser (inline observations)"
+        )
+    if not os.path.isdir(str(cas_root)):  # noqa: PTH112 -- cli.py uses os.path throughout
+        raise AgenticConfigRefusal(f"trainer.media_cas_root is {cas_root!r}: not a directory")
+    from foundationscale.agentic_rl.harness.media_render import MediaPromptRenderer
+
+    if load_processor is None:
+        from transformers import AutoProcessor  # lazy: only the real-run media path needs it
+
+        load_processor = AutoProcessor.from_pretrained
+    return MediaPromptRenderer(
+        processor=load_processor(config.policy.model_path), cas_root=str(cas_root)
+    )
+
+
 def _build_real_run(config: AgenticRLConfig) -> RolloutHost:
     """Build the full real-run object graph: tokenizer, the ``ChatTokenizer``
     adapter over it, the harness, the (unstarted) engine fleet, the
@@ -491,6 +521,7 @@ def _build_real_run(config: AgenticRLConfig) -> RolloutHost:
                 episode_tokens=config.harness.compaction_episode_tokens or None,
             )
         ),
+        media_renderer=_media_renderer(config),
     )
     fleet = EngineFleet(servers=_engine_servers(config))
     scorer = _reward_scorer(config)

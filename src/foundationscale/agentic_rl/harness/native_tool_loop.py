@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import json
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -41,7 +42,16 @@ from foundationscale.agentic_rl.harness.base import (
     SegmentOutcome,
 )
 from foundationscale.agentic_rl.harness.gemma4_protocol import Gemma4InlineObservations
+from foundationscale.agentic_rl.harness.media_render import (
+    MediaGenerationClient,
+    MediaPromptRenderer,
+)
 from foundationscale.agentic_rl.host_tools import WorldToolsRegistry
+from foundationscale.agentic_rl.media_sidecar import (
+    MEDIA_SIDECAR_KEY,
+    build_prompt_sidecar,
+    processor_identity,
+)
 from foundationscale.agentic_rl.token_trace import (
     ResponseBudgetExhausted,
     TokenTrace,
@@ -100,8 +110,13 @@ def _render(
     tools_schema: Sequence[Mapping[str, Any]],
     *,
     add_generation_prompt: bool,
+    media_renderer: MediaPromptRenderer | None = None,
 ) -> list[int]:
     """Render `messages` to token ids, passing the tool schema only when non-empty."""
+    if media_renderer is not None:
+        return media_renderer.render(
+            messages, tools_schema, add_generation_prompt=add_generation_prompt
+        )
     return list(
         tokenizer.render(
             list(messages),
@@ -336,6 +351,7 @@ class NativeToolLoop(HarnessAdapter):
     # Optional per-task world routing. Tasks without metadata['tool_world'] retain the default
     # tools. A world episode receives the registry's cached submit+world set, never default bash.
     world_tools: WorldToolsRegistry | None = None
+    media_renderer: MediaPromptRenderer | None = None
 
     def __post_init__(self) -> None:
         """Refuse an empty tool registry or empty identity/role strings.
@@ -468,6 +484,7 @@ class NativeToolLoop(HarnessAdapter):
         messages: list[dict[str, Any]],
         tools_schema: tuple[Mapping[str, Any], ...],
         trace: TokenTrace,
+        media_renderer: MediaPromptRenderer | None = None,
     ) -> tuple[tuple[Turn, ...], int, int]:
         """Render the initial prompt into ``trace`` via cumulative-render diffs; return the
         prompt turns, the next turn index and the message cursor."""
@@ -479,6 +496,7 @@ class NativeToolLoop(HarnessAdapter):
                 messages[: position + 1],
                 tools_schema,
                 add_generation_prompt=False,
+                media_renderer=media_renderer,
             )
             delta = _prefix_delta(
                 before_ids,
@@ -505,6 +523,7 @@ class NativeToolLoop(HarnessAdapter):
             messages,
             tools_schema,
             add_generation_prompt=True,
+            media_renderer=media_renderer,
         )
         header_delta = _prefix_delta(
             before_ids,
@@ -571,11 +590,53 @@ class NativeToolLoop(HarnessAdapter):
         messages: list[dict[str, Any]] = [dict(m) for m in task.messages]
         trace = TokenTrace(response_length=budget.max_response_tokens)
 
+        episode_media: MediaPromptRenderer | None = None
+        if task.prompt_media is not None:
+            if self.media_renderer is None:
+                raise NativeToolLoopRefusal(
+                    f"run_episode: task {task.uid!r} has prompt_media, but field "
+                    "'media_renderer' is None; refusing to silently drop the images"
+                )
+            if self.compaction is not None:
+                raise NativeToolLoopRefusal(
+                    f"run_episode: field 'compaction' is set for media task {task.uid!r}: "
+                    "fresh prompts cannot preserve image anchors"
+                )
+            for field_name, value in (
+                ("resume", resume),
+                ("checkpoint_hook", checkpoint_hook),
+            ):
+                if value is not None:
+                    raise NativeToolLoopRefusal(
+                        f"run_episode: field '{field_name}' is set for media task {task.uid!r}: "
+                        "checkpoints do not carry processor/image state"
+                    )
+            parser_name = getattr(self.parser, "name", type(self.parser).__name__)
+            if "gemma4" not in str(parser_name).lower():
+                raise NativeToolLoopRefusal(
+                    f"run_episode: field 'parser' is {_described(self.parser)}: media episodes "
+                    "require the gemma4 parser"
+                )
+            if self.inline_observations is None:
+                raise NativeToolLoopRefusal(
+                    "run_episode: field 'inline_observations' is None for a media episode: "
+                    "only the Gemma-4 inline-observation protocol is supported"
+                )
+            episode_media = self.media_renderer.prepare(messages, task.prompt_media)
+            client = MediaGenerationClient(
+                client, messages, task.prompt_media, episode_media.cas_root, tools=tools_schema
+            )
+
         # 1. Build the initial prompt (or, for an ARL-18 fork, rebuild the boundary state).
         turns: list[Turn] = []
         first_step = 0
+        # MM-1b 2c: the sidecar must describe the prompt as rendered HERE; `messages` grows with
+        # assistant/observation turns during the loop, so snapshot it now (review 39 #3).
+        seed_messages = copy.deepcopy(list(messages)) if episode_media is not None else None
         if resume is None:
-            prompt_turns, turn_index, cursor = self._build_prompt(messages, tools_schema, trace)
+            prompt_turns, turn_index, cursor = self._build_prompt(
+                messages, tools_schema, trace, media_renderer=episode_media
+            )
         else:
             prompt_turns, turn_index, cursor = _resume_into(resume, task, messages, trace, turns)
             first_step = resume.steps_used
@@ -591,12 +652,6 @@ class NativeToolLoop(HarnessAdapter):
                 "run_episode: checkpoints (resume / checkpoint_hook) with compaction are not "
                 "supported -- a checkpoint does not carry the closed segments, so resuming one "
                 "would silently drop them from training"
-            )
-        if task.prompt_media is not None:
-            raise NativeToolLoopRefusal(
-                f"run_episode: task {task.uid!r} has prompt_media (images), but this build renders "
-                f"text-only prompts -- MM-1b (processor rendering + engine multi_modal_data) is "
-                f"required; refusing rather than silently dropping the images"
             )
         if self.inline_observations is not None and (
             resume is not None or checkpoint_hook is not None
@@ -884,12 +939,23 @@ class NativeToolLoop(HarnessAdapter):
                 messages[: len(messages) - len(delta_msgs)],
                 tools_schema,
                 add_generation_prompt=False,
+                media_renderer=episode_media,
             )
             after_no_gen = _render(
-                self.tokenizer, messages, tools_schema, add_generation_prompt=False
+                self.tokenizer,
+                messages,
+                tools_schema,
+                add_generation_prompt=False,
+                media_renderer=episode_media,
             )
             obs_ids = _prefix_delta(before_ids, after_no_gen, where="observation render")
-            after_gen = _render(self.tokenizer, messages, tools_schema, add_generation_prompt=True)
+            after_gen = _render(
+                self.tokenizer,
+                messages,
+                tools_schema,
+                add_generation_prompt=True,
+                media_renderer=episode_media,
+            )
             header_ids = _prefix_delta(
                 after_no_gen, after_gen, where="generation-prompt header render"
             )
@@ -921,15 +987,40 @@ class NativeToolLoop(HarnessAdapter):
             # segment, so the last closed segment is the final one after all.
             reopened = closed.pop()
             prompt_turns, turns = reopened.prompt_turns, list(reopened.trajectory_turns)
+        outcome_metadata: dict[str, str] = {}
+        if (
+            episode_media is not None
+            and task.prompt_media is not None
+            and seed_messages is not None
+        ):
+            # MM-1b 2c: record how the scored prompt was rendered, so the trainer can
+            # re-collate the exact pixels from the CAS (rollout_host attaches the columns).
+            sidecar = build_prompt_sidecar(
+                bundle=task.prompt_media,
+                identity=processor_identity(
+                    episode_media.processor,
+                    processor_kwargs=episode_media.processor_kwargs,
+                    max_pixels=episode_media.max_pixels,
+                ),
+                seed_messages=seed_messages,
+                tools_schema=tools_schema,
+                prompt_ids=[tok for turn in prompt_turns for tok in turn.token_ids],
+            )
+            outcome_metadata[MEDIA_SIDECAR_KEY] = json.dumps(sidecar.to_json(), sort_keys=True)
         return EpisodeOutcome(
             trajectory_turns=tuple(turns),
             prompt_turns=prompt_turns,
             termination=termination,
             submitted_answer=submitted_answer,
             abstention_reason=abstention_reason,
-            metadata=(
-                {"tool_world": resolved_world or "default"} if self.world_tools is not None else {}
-            ),
+            metadata={
+                **outcome_metadata,
+                **(
+                    {"tool_world": resolved_world or "default"}
+                    if self.world_tools is not None
+                    else {}
+                ),
+            },
             segments=tuple(closed),
         )
 

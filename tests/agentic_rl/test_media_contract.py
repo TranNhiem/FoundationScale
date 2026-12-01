@@ -168,7 +168,7 @@ def test_the_text_loop_refuses_image_tasks_until_mm1b() -> None:
     loop = _H._loop()
     env = _H.FakeEnvironment(execute_fn=lambda command: _H._exec_result(""))
     client = _H.ScriptedClient([_H._generation(_H._submit_call_text("x"))])
-    with pytest.raises(NativeToolLoopRefusal, match="MM-1b"):
+    with pytest.raises(NativeToolLoopRefusal, match="media_renderer"):
         asyncio.run(loop.run_episode(task, client=client, env=env, budget=_H._budget()))
 
 

@@ -130,6 +130,7 @@ async def generate_chat_media(
     cas_root: str | os.PathLike[str],
     expected_prompt_ids: Sequence[int],
     sampling: SamplingParams,
+    tools: Sequence[Mapping[str, Any]] = (),
 ) -> Generation:
     """Send exactly one ``POST /v1/chat/completions`` and return a ``Generation``.
 
@@ -140,6 +141,12 @@ async def generate_chat_media(
     payload = _completions_payload(client.served_model_name, (), sampling)
     payload.pop("prompt")
     payload["messages"] = _openai_messages(messages, bundle, cas_root)
+    if tools:
+        # The trainer re-renders the prompt WITH the tool declarations; the server must render
+        # the same prompt or prompt_token_ids cannot match (GPU smoke 2026-12-01: 108 tokens
+        # missing). tool_choice none: the harness parses tool calls itself (inline protocol).
+        payload["tools"] = [dict(tool) for tool in tools]
+        payload["tool_choice"] = "none"
     url = client._url("v1/chat/completions")
     response = await asyncio.to_thread(_request, url, payload, timeout_s=client.timeout_s)
     _check_prompt_ids(response, expected_prompt_ids, origin=url)

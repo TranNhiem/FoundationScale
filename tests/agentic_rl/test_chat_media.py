@@ -131,3 +131,32 @@ def test_bad_inputs_are_refused_before_any_request(
                 client, MESSAGES, MediaBundle(images=(ref,)), root, PROMPT, SAMPLING
             )
         )
+
+
+def test_tools_are_sent_so_the_server_renders_the_same_prompt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list = []
+
+    def fake(url: str, body: Any, *, timeout_s: float, expect_json: bool = True) -> Any:
+        calls.append(body)
+        return _response()
+
+    monkeypatch.setattr(chat_media, "_request", fake)
+    root = tmp_path / "cas"
+    ref = cas_put(root, _M._png(tmp_path / "a.png"), anchor_message_index=1, order=0)
+    client = VLLMClient(base_url="http://127.0.0.1:1", timeout_s=5.0, served_model_name="policy")
+    tools = ({"type": "function", "function": {"name": "bash", "parameters": {}}},)
+    asyncio.run(
+        chat_media.generate_chat_media(
+            client, MESSAGES, MediaBundle(images=(ref,)), root, PROMPT, SAMPLING, tools=tools
+        )
+    )
+    assert calls[0]["tools"] == [dict(tools[0])]
+    assert calls[0]["tool_choice"] == "none"
+    asyncio.run(
+        chat_media.generate_chat_media(
+            client, MESSAGES, MediaBundle(images=(ref,)), root, PROMPT, SAMPLING
+        )
+    )
+    assert "tools" not in calls[1]
