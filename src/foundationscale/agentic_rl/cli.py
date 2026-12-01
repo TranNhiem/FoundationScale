@@ -45,6 +45,7 @@ import sys
 import traceback
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any
 
 from foundationscale.agentic_rl.config import (
@@ -236,10 +237,20 @@ def _episode_budget(config: AgenticRLConfig) -> EpisodeBudget:
     )
 
 
+# The policy's tools run in the same interpreter/image as the trainer and engine. Unless a run
+# overrides these keys in env.env, pip refuses to install outside a virtualenv and never reaches an
+# index, so an agent cannot `pip install` into (and silently break) the training environment.
+# Measured 2026-12-01: rollout installs of pmdarima pulled scikit-learn without joblib, after which
+# `transformers` (and so vLLM and the trainer) could no longer import in that container.
+TOOL_ENV_DEFAULTS: Mapping[str, str] = MappingProxyType(
+    {"PIP_REQUIRE_VIRTUALENV": "1", "PIP_NO_INDEX": "1"}
+)
+
+
 def _env_spec(config: AgenticRLConfig) -> EnvSpec:
     return EnvSpec(
         backend=config.env.backend,
-        env=config.env.env,
+        env={**TOOL_ENV_DEFAULTS, **config.env.env},
         exec_timeout_s=config.env.exec_timeout_s,
         episode_timeout_s=config.env.episode_timeout_s,
         max_output_bytes=config.env.max_output_bytes,
